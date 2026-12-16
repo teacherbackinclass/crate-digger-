@@ -2,7 +2,7 @@ import { db, askPersistent, storageInfo, uid } from "./db.js";
 import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 
 /* =================== State =================== */
 let records = [];
@@ -96,6 +96,10 @@ function art(r, side = "front") {
   }
   return '<span class="art ph" style="--c1:' + hue(r.artist + r.title) + '">' + badge + "<span>" + label + "</span></span>";
 }
+/* The record inside the sleeve, drawn in its real vinyl colour when Discogs knows it. */
+function disc(r, cls = "") {
+  return '<span class="disc' + (cls ? " " + cls : "") + '" style="--vc:' + (r.vinylColor || "#120818") + ";--c1:" + hue(r.artist + r.title) + '" aria-hidden="true"></span>';
+}
 /* A cover that fails to load turns into the placeholder instead of a broken image. */
 document.addEventListener("error", (e) => {
   const img = e.target;
@@ -169,7 +173,7 @@ function slim(c) {
 }
 function applyCandidate(r, c) {
   Object.assign(r, slim(c));
-  r.back = ""; r.images = []; r.tracklist = []; r.detailed = false;
+  r.back = ""; r.images = []; r.tracklist = []; r.detailed = false; r.vinylColor = "";
 }
 
 async function lookup(r, priority = 1, query) {
@@ -217,7 +221,7 @@ async function fetchDetails(r, priority = 2) {
       artist: d.artist || cur.artist, title: d.title || cur.title, year: d.year || cur.year, country: d.country || cur.country,
       label: d.label || cur.label, catno: d.catno || cur.catno, format: d.format || cur.format,
       genres: d.genres.length ? d.genres : cur.genres, styles: d.styles.length ? d.styles : cur.styles,
-      cover: d.cover || cur.cover, back: d.back, images: d.images, tracklist: d.tracklist, url: d.url, detailed: true
+      cover: d.cover || cur.cover, back: d.back, vinylColor: d.vinylColor || cur.vinylColor || "", images: d.images, tracklist: d.tracklist, url: d.url, detailed: true
     });
     saveRec(cur);
     if (ui.sheetId === cur.id) renderSheet();
@@ -483,36 +487,35 @@ function slideWidth() {
 function renderCarousel(list) {
   carList = list;
   let want = Math.max(0, list.findIndex((r) => r.id === ui.carId));
-  let lastGroup = null;
-  track.innerHTML = list.map((r, i) => {
-    const g = groupOf(r);
-    const label = g !== lastGroup && settings.groupBy ? '<span class="glabel">' + esc(g) + "</span>" : "";
-    lastGroup = g;
-    return '<li class="slide" data-i="' + i + '" aria-roledescription="slide" aria-label="' + (i + 1) + " of " + list.length + '">' + label +
-      '<span class="disc" style="--c1:' + hue(r.artist + r.title) + '" aria-hidden="true"></span>' +
-      (i === want && carBack ? art(r, "back") : art(r)) + "</li>";
-  }).join("");
+  track.innerHTML = list.map((r, i) =>
+    '<li class="slide" data-i="' + i + '" aria-roledescription="slide" aria-label="' + (i + 1) + " of " + list.length + ": " + esc(displayArtist(r) + ", " + displayTitle(r)) + '">' +
+      '<span class="sl">' + disc(r) + (i === want && carBack ? art(r, "back") : art(r)) + "</span></li>").join("");
   hydratePhotos(track);
   const sc = $("scrubber");
   sc.max = String(Math.max(0, list.length - 1));
   carIndex = -1;
   /* Jump without animation to the record we were on. */
   track.scrollLeft = want * slideWidth();
-  updateCarousel(true);
+  updateCarousel(true, true);
 }
 
-function updateCarousel(force) {
+/* Records near the middle face you; the further out, the more they turn until only a sliver
+   of the sleeve shows, like flipping through a packed shelf. */
+function updateCarousel(force, all) {
   const w = slideWidth();
   const pos = track.scrollLeft / w;
   const idx = Math.max(0, Math.min(carList.length - 1, Math.round(pos)));
   const slides = track.children;
-  const from = Math.max(0, Math.floor(pos) - 4), to = Math.min(slides.length - 1, Math.ceil(pos) + 4);
+  const full = slides[0] ? slides[0].offsetWidth : 0;
+  const from = all ? 0 : Math.max(0, Math.floor(pos) - 30), to = all ? slides.length - 1 : Math.min(slides.length - 1, Math.ceil(pos) + 30);
   for (let i = from; i <= to; i++) {
-    const d = Math.max(-2, Math.min(2, i - pos));
-    const s = slides[i];
-    s.style.setProperty("--ry", (Math.max(-1, Math.min(1, d)) * -24).toFixed(1) + "deg");
-    s.style.setProperty("--sc", (1 - Math.min(Math.abs(d), 1.4) * 0.14).toFixed(3));
-    s.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+    const d = i - pos, ad = Math.min(Math.abs(d), 1), sg = Math.sign(d);
+    const st = slides[i].style;
+    st.setProperty("--tx", (sg * ad * full * 0.42).toFixed(1) + "px");
+    st.setProperty("--ry", (-sg * ad * 72).toFixed(1) + "deg");
+    st.setProperty("--sc", (1 - ad * 0.1).toFixed(3));
+    st.setProperty("--shade", (Math.min(Math.abs(d), 6) * 0.07 + ad * 0.12).toFixed(2));
+    st.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
   }
   if (idx !== carIndex || force) {
     if (slides[carIndex]) slides[carIndex].classList.remove("current");
@@ -534,6 +537,7 @@ function renderCarInfo(r) {
   if (!r) { box.innerHTML = ""; return; }
   const tags = [r.year, ...(r.genres || []), ...(r.styles || []).slice(0, 2), r.shelf].filter(Boolean);
   box.innerHTML =
+    '<span class="eyebrow">' + esc(groupOf(r)) + "</span>" +
     '<div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + "</div>" +
     '<div class="sub">' + esc([r.year, r.label, r.format].filter(Boolean).join(" · ")) + "</div>" +
     (tags.length ? '<div class="tags">' + tags.map((t) => '<span class="tag">' + esc(t) + "</span>").join("") + "</div>" : "") +
@@ -729,9 +733,11 @@ function renderSheet() {
   const showRetry = r.status !== "matched" && r.status !== "manual" && r.status !== "looking";
   const tags = [...(r.genres || []), ...(r.styles || [])];
   body.innerHTML =
-    '<div class="sheet-top"><h2 id="sheet-title">' + esc(displayArtist(r)) + " – " + esc(displayTitle(r)) + "</h2>" +
-    '<button class="btn small" type="button" data-close>Done</button></div>' + status +
-    '<div class="covers2">' + slot(r, "front") + slot(r, "back") + "</div>" +
+    '<div class="sheet-top"><span class="eyebrow">' + esc(groupOf(r)) + '</span><button class="btn small" type="button" data-close>Done</button></div>' +
+    '<div class="hero"><div class="hero-rec">' + disc(r, "out") + art(r) + "</div></div>" +
+    '<div class="hero-text"><h2 id="sheet-title">' + esc(displayTitle(r)) + '</h2><div class="hero-artist">' + esc(displayArtist(r)) + "</div>" +
+    (!editable && (r.year || tags.length) ? '<div class="tags pills">' + [r.year, ...tags].filter(Boolean).map((t, i) => '<span class="tag' + (i === 0 && r.year ? " hot" : "") + '">' + esc(t) + "</span>").join("") + "</div>" : "") + "</div>" +
+    status +
     (showRetry ?
       '<form class="find" id="retry-form"><label class="sr-only" for="retry-q">Search Discogs</label>' +
       '<input class="input" id="retry-q" type="search" placeholder="Catalog number, or artist and title" value="' + esc(r.source.kind !== "barcode" ? r.source.value : "") + '">' +
@@ -742,7 +748,7 @@ function renderSheet() {
       '<div class="two"><label class="field">Year<input class="input" inputmode="numeric" data-edit="year" value="' + esc(r.year) + '"></label>' +
       '<label class="field">Genre<input class="input" list="genre-list" data-edit="genre" value="' + esc(r.genres[0] || "") + '"></label></div></div>'
       : '<dl class="facts">' + fact("Year", r.year) + fact("Label", r.label) + fact("Cat #", r.catno) + fact("Format", r.format) + fact("Country", r.country) + fact("Barcode", r.barcode) + "</dl>") +
-    (tags.length && !editable ? '<div class="tags" style="justify-content:flex-start">' + tags.map((t) => '<span class="tag">' + esc(t) + "</span>").join("") + "</div>" : "") +
+    "<h3>Front &amp; back</h3><div class=\"covers2\">" + slot(r, "front") + slot(r, "back") + "</div>" +
     '<div class="two"><label class="field">My shelf<input class="input" list="shelf-list" data-edit="shelf" placeholder="e.g. Living room, Sell" value="' + esc(r.shelf) + '"></label>' +
     '<label class="field">Copies<input class="input" type="number" min="1" max="99" data-edit="qty" value="' + r.qty + '"></label></div>' +
     '<label class="field">Notes<textarea class="input" data-edit="notes" placeholder="Condition, where you found it, price…">' + esc(r.notes) + "</textarea></label>" +

@@ -72,6 +72,20 @@ async function call(path, method, tries = 0) {
 }
 
 /* ---------- Shaping results ---------- */
+/* Turns a pressing's format text ("Red Translucent", "Clear w/ Black Splatter") into a disc colour. */
+const COLORS = [
+  [/clear|transparent/, "rgba(255,241,214,.35)"], [/white|cream/, "#F4EEE2"], [/red|oxblood|blood/, "#D7263D"],
+  [/orange|tangerine/, "#F26B21"], [/yellow|mustard|gold/, "#F5B700"], [/green|olive|mint|seafoam/, "#2E9E5B"],
+  [/teal|turquoise|aqua|cyan/, "#1FB5A8"], [/blue|navy|cobalt/, "#2F5DD9"], [/purple|violet|lilac|lavender|grape/, "#7A3FD1"],
+  [/pink|magenta|rose/, "#F0447F"], [/silver|grey|gray|smoke/, "#9A94A3"], [/brown|coke|bottle|tan|beer/, "#7A4A28"]
+];
+export function vinylColor(formats) {
+  const text = (formats || []).filter((f) => !f.name || f.name === "Vinyl").map((f) => [f.text, ...(f.descriptions || [])].join(" ")).join(" ").toLowerCase();
+  if (!text.trim()) return "";
+  for (const [re, c] of COLORS) if (re.test(text)) return c;
+  return "";
+}
+
 export function cleanArtist(name) { return String(name || "").replace(/\s\(\d+\)$/, "").replace(/\*$/, ""); }
 
 export function splitTitle(t) {
@@ -119,6 +133,7 @@ export function fromRelease(r) {
     cover: front ? front.uri : "",
     back: back ? back.uri : "",
     images: images.map((i) => i.uri).filter(Boolean).slice(0, 8),
+    vinylColor: vinylColor(r.formats),
     tracklist: (r.tracklist || []).filter((t) => t.type_ !== "heading").map((t) => ({ pos: t.position || "", title: t.title || "", dur: t.duration || "" })),
     url: r.uri || "https://www.discogs.com/release/" + r.id,
     detailed: true
@@ -177,6 +192,7 @@ export function fromCollection(row) {
     styles: b.styles || [],
     cover: b.cover_image && !/spacer\.gif/.test(b.cover_image) ? b.cover_image : "",
     thumb: b.thumb || "",
+    vinylColor: vinylColor(b.formats),
     url: "https://www.discogs.com/release/" + (b.id || row.id),
     addedAt: row.date_added || ""
   };

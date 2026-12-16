@@ -427,8 +427,7 @@ details.drawer > summary { color: var(--cream); }
 .car-track.dragging { cursor: grabbing; scroll-snap-type: none; }
 .car-track.dragging * { pointer-events: none; }
 .slide {
-  flex: 0 0 var(--slide); scroll-snap-align: center; padding: 0 6px; position: relative; margin-right: calc(var(--slide) * -0.45);
-  transform: rotateY(var(--ry, 0deg)) scale(var(--sc, 1)); transition: transform .12s linear; transform-style: preserve-3d; will-change: transform;
+  flex: 0 0 var(--slide); scroll-snap-align: center; position: relative; margin-right: calc(var(--slide) * -0.8); transform-style: preserve-3d;
 }
 .slide .art { border-width: 3px; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
 .slide .glabel { position: absolute; top: -16px; left: 10px; z-index: 3; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mustard); white-space: nowrap; }
@@ -523,24 +522,51 @@ details.group > summary .count { margin-left: auto; }
 .danger-zone { border-top: 2px dashed var(--surface-2); padding-top: 12px; }
 
 
-/* Shelf: records stand on a ledge; the one you're on slides its disc out of the sleeve. */
+
+/* ---------- Shelf (Flip view) ----------
+   Packed like a real shelf: the middle record faces you with its disc sliding out,
+   the rest turn edge-on. Spacing is set in JS from the slide width. */
+.car-track { perspective: 900px; padding-top: 30px; padding-bottom: 40px; }
+.slide .art { position: relative; z-index: 2; border-radius: 6px; }
+.slide .art::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; }
+.slide .glabel { display: none; }
 .carousel::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 18px; z-index: 0; pointer-events: none;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 14px; height: 16px; z-index: 0; pointer-events: none;
   background: linear-gradient(to bottom, var(--surface-2), var(--surface)); border: 3px solid var(--line); border-radius: 6px;
-  box-shadow: 0 6px 0 var(--line), 0 0 0 0 transparent;
+  box-shadow: 0 6px 0 var(--line);
 }
 .car-track { position: relative; z-index: 1; }
-.slide .art { position: relative; z-index: 2; }
-.slide .disc {
-  position: absolute; z-index: 1; top: 4%; bottom: 4%; left: 10%; right: 10%; border-radius: 50%; border: 3px solid var(--line);
+.disc {
+  position: absolute; z-index: 1; top: 3%; bottom: 3%; left: 3%; right: 3%; border-radius: 50%; border: 3px solid var(--line);
   background:
-    radial-gradient(circle, var(--line) 0 3%, var(--c1, var(--tangerine)) 3.5% 17%, var(--line) 17.5% 18.5%, transparent 19%),
-    repeating-radial-gradient(circle, #120818 0 3px, #24102F 3px 5px);
-  transition: transform .35s cubic-bezier(.3,1.4,.5,1); transform: translateX(0);
+    radial-gradient(circle, var(--line) 0 2.5%, var(--c1, var(--tangerine)) 3% 16%, var(--line) 16.5% 17.5%, transparent 18%),
+    repeating-radial-gradient(circle, rgba(13,5,17,.28) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 30% 30%, rgba(255,241,214,.18), transparent 60%),
+    var(--vc, #120818);
+  transition: transform .4s cubic-bezier(.3,1.3,.5,1); transform: translateX(0);
 }
+.slide .disc { opacity: 0; }
+.slide.current .disc { opacity: 1; transform: translateX(36%); }
+.car-info .eyebrow { margin-bottom: 2px; }
+
+/* Record details hero: big sleeve with the disc out, like holding the record */
+.sheet-top .eyebrow { font-size: .8rem; }
+.hero { display: grid; justify-items: center; padding: 6px 0 4px; }
+.hero-rec { position: relative; width: min(62%, 300px); margin-right: 18%; }
+.hero-rec .art { position: relative; z-index: 2; border-width: 3px; box-shadow: 6px 6px 0 var(--line); }
+.hero-rec .disc.out { transform: translateX(30%); animation: slideout .6s cubic-bezier(.3,1.3,.5,1); }
+@keyframes slideout { from { transform: translateX(0); } }
+.hero-text { display: grid; gap: 4px; }
+.hero-text h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; overflow-wrap: anywhere; }
+.hero-artist { color: var(--muted); font-weight: 700; font-size: 1.1rem; }
+.tags.pills { justify-content: flex-start; margin-top: 6px; }
+.tags.pills .tag { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; background: transparent; border-color: var(--cream); }
+.tags.pills .tag.hot { border-color: var(--tangerine); color: var(--tangerine); }
 .slide:last-child { margin-right: 0; }
-.slide.current .disc { transform: translateX(34%); }
+.slide .sl { display: block; position: relative; transform: translateX(var(--tx, 0)) rotateY(var(--ry, 0deg)) scale(var(--sc, 1)); transform-style: preserve-3d; will-change: transform; }
 .car-info .tag { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; background: transparent; border-color: var(--cream); }
 .car-info .tag:first-child { border-color: var(--tangerine); color: var(--tangerine); }
 .car-info .t { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; order: -1; }
+.car-info .eyebrow { order: -2; }
 .car-info .a { font-size: 1.05rem; color: var(--muted); }
+.sheet .covers2 { max-width: 420px; }

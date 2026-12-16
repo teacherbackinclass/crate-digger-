@@ -23,74 +23,88 @@
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
+<div class="wrap top">
+  <header class="masthead">
+    <div class="brand-row">
+      <div class="brand">
+        <h1 class="wordmark">Crate Digger</h1>
+        <p class="tagline">Scan the whole shelf. Flip through it after.</p>
+      </div>
+      <div class="spindle" id="spindle" aria-hidden="true">
+        <svg viewBox="0 0 120 140" role="presentation">
+          <!-- legs + sneakers -->
+          <path d="M44 104 L40 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+          <path d="M76 104 L80 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+          <path d="M28 126 q2 -8 14 -6 l6 2 q2 6 -4 7 h-14 q-3 0 -2 -3z" fill="#F0447F" stroke="#0D0511" stroke-width="3"/>
+          <path d="M92 126 q-2 -8 -14 -6 l-6 2 q-2 6 4 7 h14 q3 0 2 -3z" fill="#1FB5A8" stroke="#0D0511" stroke-width="3"/>
+          <!-- arms -->
+          <path d="M10 62 q-6 -18 6 -26" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="17" cy="35" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
+          <path d="M110 62 q8 10 2 22" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="111" cy="86" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
+          <!-- record body -->
+          <circle cx="60" cy="58" r="52" fill="#120818" stroke="#0D0511" stroke-width="4"/>
+          <g id="sp-grooves" fill="none">
+            <circle cx="60" cy="58" r="46" stroke="#3a2245" stroke-width="1.5"/>
+            <circle cx="60" cy="58" r="41" stroke="#3a2245" stroke-width="1.5"/>
+            <circle cx="60" cy="58" r="36" stroke="#3a2245" stroke-width="1.5"/>
+            <circle cx="60" cy="58" r="31" stroke="#3a2245" stroke-width="1.5"/>
+            <path d="M24 30 A46 46 0 0 1 60 12" stroke="#FFF1D6" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+            <path d="M98 84 A41 41 0 0 1 80 95" stroke="#FFF1D6" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <!-- label / face -->
+          <g class="face">
+            <circle cx="60" cy="58" r="25" fill="#F26B21" stroke="#0D0511" stroke-width="3"/>
+            <path d="M37 52 A25 25 0 0 1 83 52" fill="#F5B700" stroke="none"/>
+            <circle cx="60" cy="58" r="25" fill="none" stroke="#0D0511" stroke-width="3"/>
+            <g class="eyes">
+              <ellipse class="eye" cx="51" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
+              <ellipse class="eye" cx="69" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
+              <g class="pupils">
+                <circle cx="52" cy="55" r="2.6" fill="#0D0511"/>
+                <circle cx="70" cy="55" r="2.6" fill="#0D0511"/>
+              </g>
+            </g>
+            <circle cx="60" cy="62" r="1.6" fill="#0D0511"/>
+            <path class="mouth-idle" d="M53 68 q7 5 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
+            <path class="mouth-happy" d="M50 66 q10 12 20 0 z" fill="#0D0511" stroke="#0D0511" stroke-width="2" stroke-linejoin="round"/>
+            <path class="mouth-sad" d="M53 72 q7 -6 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
+            <ellipse class="mouth-o" cx="60" cy="70" rx="3.5" ry="4" fill="#0D0511"/>
+          </g>
+          <g class="sparkles" fill="#F5B700" stroke="#0D0511" stroke-width="1.5">
+            <path d="M104 14 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+            <path d="M8 96 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+          </g>
+          <g class="dots" fill="#FFF1D6">
+            <circle cx="96" cy="16" r="3"/><circle cx="106" cy="10" r="3"/><circle cx="116" cy="4" r="3"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="bubble" id="bubble">Hi, I'm Spindle. Tap Start scanning and point me at some barcodes.</div>
+    <div class="stripes" aria-hidden="true"></div>
+  </header>
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <h1 class="wordmark">Crate Digger</h1>
-    <span class="lookup-pill" id="lookup-pill" hidden></span>
-    <nav class="nav" id="nav" aria-label="Sections">
-      <button class="nav-btn" type="button" data-view="scan" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-        <span>Scan</span>
-      </button>
-      <button class="nav-btn" type="button" data-view="collection">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
-        <span>Collection</span><b class="nav-count" id="nav-count">0</b>
-      </button>
-      <button class="nav-btn" type="button" data-view="settings">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
-        <span>Settings</span>
-      </button>
-    </nav>
-  </div>
-</header>
-
-<div id="banner" class="banner" role="alert" hidden></div>
+  <nav class="tabs" id="nav" aria-label="Sections">
+    <button class="tab nav-btn" type="button" data-view="scan" aria-current="page">Scan</button>
+    <button class="tab nav-btn" type="button" data-view="collection">Collection <span class="count" id="nav-count">0</span></button>
+    <button class="tab nav-btn" type="button" data-view="settings">Settings</button>
+  </nav>
+  <span class="lookup-pill" id="lookup-pill" hidden></span>
+  <div id="banner" class="banner" role="alert" hidden></div>
+</div>
 
 <main>
   <!-- ================= SCAN ================= -->
   <section class="view" id="view-scan" aria-labelledby="scan-h">
     <h2 class="sr-only" id="scan-h">Scan</h2>
 
-    <div class="mascot-row">
-      <div class="spindle" id="spindle" aria-hidden="true">
-        <svg viewBox="0 0 120 140" role="presentation">
-          <path d="M44 104 L40 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <path d="M76 104 L80 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <path d="M28 126 q2 -8 14 -6 l6 2 q2 6 -4 7 h-14 q-3 0 -2 -3z" fill="#F0447F" stroke="#0D0511" stroke-width="3"/>
-          <path d="M92 126 q-2 -8 -14 -6 l-6 2 q-2 6 4 7 h14 q3 0 2 -3z" fill="#1FB5A8" stroke="#0D0511" stroke-width="3"/>
-          <path d="M10 62 q-6 -18 6 -26" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="17" cy="35" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
-          <path d="M110 62 q8 10 2 22" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="111" cy="86" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
-          <circle cx="60" cy="58" r="52" fill="#120818" stroke="#0D0511" stroke-width="4"/>
-          <g class="grooves" fill="none">
-            <circle cx="60" cy="58" r="46" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="41" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="36" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="31" stroke="#3a2245" stroke-width="1.5"/>
-            <path d="M24 30 A46 46 0 0 1 60 12" stroke="#FFF1D6" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
-          </g>
-          <circle cx="60" cy="58" r="25" fill="#F26B21" stroke="#0D0511" stroke-width="3"/>
-          <path d="M37 52 A25 25 0 0 1 83 52" fill="#F5B700"/>
-          <circle cx="60" cy="58" r="25" fill="none" stroke="#0D0511" stroke-width="3"/>
-          <ellipse class="eye" cx="51" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
-          <ellipse class="eye" cx="69" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
-          <g class="pupils"><circle cx="52" cy="55" r="2.6" fill="#0D0511"/><circle cx="70" cy="55" r="2.6" fill="#0D0511"/></g>
-          <path class="m-idle" d="M53 68 q7 5 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
-          <path class="m-happy" d="M50 66 q10 12 20 0 z" fill="#0D0511" stroke="#0D0511" stroke-width="2" stroke-linejoin="round"/>
-          <path class="m-sad" d="M53 72 q7 -6 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <p class="bubble" id="bubble">Hi, I'm Spindle. Tap Start and show me barcodes, one after another.</p>
-    </div>
-
     <div class="viewfinder" id="viewfinder">
       <video id="video" playsinline muted aria-label="Camera preview"></video>
-      <div class="vf-idle" id="vf-idle"><span>Camera is off</span></div>
+      <div class="vf-idle" id="vf-idle">Camera is off.<br>Tap Start scanning below.</div>
       <div class="vf-overlay" id="vf-overlay" hidden><div class="vf-band"></div><div class="laser"></div></div>
       <div class="vf-tools">
-        <button class="chip" type="button" id="torch-btn" aria-pressed="false" hidden>Light</button>
+        <button class="btn small" type="button" id="torch-btn" aria-pressed="false" hidden>Light</button>
       </div>
       <label class="vf-zoom" id="zoom-wrap" hidden><span class="sr-only">Zoom</span><input type="range" id="zoom" min="1" max="3" step="0.1" value="1"></label>
       <span class="engine" id="engine" hidden></span>
@@ -109,15 +123,16 @@
 
     <section class="card" aria-labelledby="recent-h">
       <div class="card-head">
-        <h3 id="recent-h">Just scanned <b class="count" id="session-count">0</b></h3>
+        <h2 id="recent-h">Just scanned</h2>
         <button class="link-btn" type="button" data-goto="collection">See collection</button>
       </div>
+      <div class="tally"><span class="tally-num" id="tally">0</span><span class="tally-label">records in the crate</span></div>
       <ul class="recent" id="recent" aria-label="Recent scans"></ul>
       <p class="empty" id="recent-empty">Nothing yet. Scans pop up here with their covers.</p>
     </section>
 
     <section class="card alt" aria-labelledby="find-h">
-      <h3 id="find-h">No barcode? Search for it</h3>
+      <h2 id="find-h">No barcode? Search for it</h2>
       <p class="hint">Older records often have no barcode. Type the artist and title, or the catalog number from the spine.</p>
       <form id="find-form" class="find" role="search">
         <label class="sr-only" for="find-input">Artist, title or catalog number</label>
@@ -191,7 +206,7 @@
     <!-- Covers -->
     <div class="mode" id="mode-covers" hidden>
       <div class="row">
-        <button class="chip" type="button" id="flip-all" aria-pressed="false">Show backs</button>
+        <button class="chip-btn" type="button" id="flip-all" aria-pressed="false">Show backs</button>
         <span class="hint">Tap a cover to flip it.</span>
       </div>
       <div id="covers"></div>
@@ -213,7 +228,7 @@
     <h2 class="title-xl" id="set-h">Settings</h2>
 
     <section class="card hot" id="install-card" aria-labelledby="install-h">
-      <h3 id="install-h">Put it on your iPhone</h3>
+      <h2 id="install-h">Put it on your iPhone</h2>
       <ol class="steps">
         <li>Open this page in <b>Safari</b> on your iPhone.</li>
         <li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</li>
@@ -222,7 +237,7 @@
     </section>
 
     <section class="card alt" aria-labelledby="data-h">
-      <h3 id="data-h">Your data</h3>
+      <h2 id="data-h">Your data</h2>
       <p>Your collection and photos are stored <b>only on this device</b>. Nothing is uploaded, and there's no account or cost.</p>
       <p class="hint" id="storage-line">Checking storage…</p>
       <div class="row">
@@ -236,14 +251,14 @@
     </section>
 
     <section class="card" aria-labelledby="dg-h">
-      <h3 id="dg-h">Discogs lookups</h3>
+      <h2 id="dg-h">Discogs lookups</h2>
       <p class="hint">Covers, genres and tracklists come from Discogs. Make a free personal token on discogs.com under Settings › Developers › Generate new token, and paste it here. It's kept on this device and only sent to Discogs.</p>
       <label class="field">Personal token
         <input class="input" id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your token">
       </label>
       <div class="row">
         <button class="btn go" type="button" id="connect-btn">Connect</button>
-        <span class="pill" id="conn-pill">Not connected</span>
+        <span class="conn" id="conn-pill">Not connected</span>
       </div>
       <label class="switch"><input type="checkbox" id="opt-sync">
         <span>Also add new scans to my Discogs collection<small>Off by default. Your collection here works without it.</small></span>
@@ -259,7 +274,7 @@
     </section>
 
     <section class="card hot" aria-labelledby="erase-h">
-      <h3 id="erase-h">Start over</h3>
+      <h2 id="erase-h">Start over</h2>
       <p class="hint">Erases every record and photo from this device. Save a backup first.</p>
       <button class="btn hot small" type="button" id="erase-btn">Erase everything</button>
       <div class="row" id="erase-confirm" hidden>

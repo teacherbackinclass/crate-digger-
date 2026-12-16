@@ -378,7 +378,7 @@ $("manual-form").addEventListener("submit", (e) => {
 function renderRecent() {
   const ids = ui.sessionIds.slice(0, 20);
   const list = $("recent");
-  $("session-count").textContent = ui.sessionIds.length;
+  $("tally").textContent = records.length;
   $("recent-empty").hidden = ids.length > 0;
   const prev = new Set([...list.children].map((li) => li.dataset.id));
   list.innerHTML = ids.map((id) => {
@@ -443,8 +443,8 @@ function renderCats() {
   if (ui.category !== "__all" && !counts.has(ui.category)) ui.category = "__all";
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const groups = [...counts.keys()].sort(groupCompare);
-  $("cats").innerHTML = ['<button class="chip" type="button" data-cat="__all" aria-pressed="' + (ui.category === "__all") + '">All<b>' + total + "</b></button>"]
-    .concat(groups.map((g) => '<button class="chip" type="button" data-cat="' + esc(g) + '" aria-pressed="' + (ui.category === g) + '">' + esc(g) + "<b>" + counts.get(g) + "</b></button>")).join("");
+  $("cats").innerHTML = ['<button class="chip-btn" type="button" data-cat="__all" aria-pressed="' + (ui.category === "__all") + '">All<b>' + total + "</b></button>"]
+    .concat(groups.map((g) => '<button class="chip-btn" type="button" data-cat="' + esc(g) + '" aria-pressed="' + (ui.category === g) + '">' + esc(g) + "<b>" + counts.get(g) + "</b></button>")).join("");
   const n = records.filter(needsLook).length;
   const att = $("attention");
   att.hidden = n === 0 && !ui.attention;
@@ -484,6 +484,7 @@ function renderCarousel(list) {
     const label = g !== lastGroup && settings.groupBy ? '<span class="glabel">' + esc(g) + "</span>" : "";
     lastGroup = g;
     return '<li class="slide" data-i="' + i + '" aria-roledescription="slide" aria-label="' + (i + 1) + " of " + list.length + '">' + label +
+      '<span class="disc" style="--c1:' + hue(r.artist + r.title) + '" aria-hidden="true"></span>' +
       (i === want && carBack ? art(r, "back") : art(r)) + "</li>";
   }).join("");
   hydratePhotos(track);
@@ -838,7 +839,7 @@ function refreshDatalists() {
 }
 
 /* =================== Settings =================== */
-function setConn(kind, text) { const p = $("conn-pill"); p.className = "pill" + (kind ? " " + kind : ""); p.textContent = text; }
+function setConn(kind, text) { const p = $("conn-pill"); p.className = "conn" + (kind ? " " + kind : ""); p.textContent = text; }
 
 $("connect-btn").addEventListener("click", async () => {
   const t = $("token").value.trim();

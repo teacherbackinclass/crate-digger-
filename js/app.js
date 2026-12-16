@@ -473,7 +473,12 @@ let carList = [];
 let carIndex = 0;
 let carBack = false;
 
-function slideWidth() { const s = track.querySelector(".slide"); return s ? s.offsetWidth : 1; }
+/* Sleeves overlap like records leaning in a crate, so the distance between them is less than their width. */
+function slideWidth() {
+  const s = track.children;
+  if (s.length > 1) return s[1].offsetLeft - s[0].offsetLeft || 1;
+  return s[0] ? s[0].offsetWidth : 1;
+}
 
 function renderCarousel(list) {
   carList = list;
@@ -505,8 +510,9 @@ function updateCarousel(force) {
   for (let i = from; i <= to; i++) {
     const d = Math.max(-2, Math.min(2, i - pos));
     const s = slides[i];
-    s.style.setProperty("--ry", (Math.max(-1, Math.min(1, d)) * -32).toFixed(1) + "deg");
-    s.style.setProperty("--sc", (1 - Math.min(Math.abs(d), 1.4) * 0.16).toFixed(3));
+    s.style.setProperty("--ry", (Math.max(-1, Math.min(1, d)) * -24).toFixed(1) + "deg");
+    s.style.setProperty("--sc", (1 - Math.min(Math.abs(d), 1.4) * 0.14).toFixed(3));
+    s.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
   }
   if (idx !== carIndex || force) {
     if (slides[carIndex]) slides[carIndex].classList.remove("current");
@@ -526,7 +532,7 @@ function updateCarousel(force) {
 function renderCarInfo(r) {
   const box = $("car-info");
   if (!r) { box.innerHTML = ""; return; }
-  const tags = [...(r.genres || []), ...(r.styles || []).slice(0, 3), r.shelf].filter(Boolean);
+  const tags = [r.year, ...(r.genres || []), ...(r.styles || []).slice(0, 2), r.shelf].filter(Boolean);
   box.innerHTML =
     '<div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + "</div>" +
     '<div class="sub">' + esc([r.year, r.label, r.format].filter(Boolean).join(" · ")) + "</div>" +

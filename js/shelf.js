@@ -23,14 +23,19 @@ export function createShelf(stage, opts) {
     else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300);
     stage.style.setProperty("--size", s.size + "px");
     stage.style.setProperty("--stage-h", r.height + "px");
-    /* The rack reads from the left: the current record sits just right of the frosted panel
-       (or the stage edge on a phone), so the row fills the stage instead of starting mid-way. */
+    /* The rack's V is centred in the space right of the frosted panel (the whole stage on a phone). */
     s.anchor = 0;
     if (s.layout === "rack") {
       const panel = stage.querySelector(".shelf-panel");
       const pr = panel && panel.offsetParent ? panel.getBoundingClientRect() : null;
-      const left = pr && pr.width ? pr.right - r.left + 14 : 18;
-      s.anchor = Math.min(0, -r.width / 2 + left + s.size * 0.32);
+      if (pr && pr.width) s.anchor = (pr.right - r.left) / 2;
+      /* A close camera, looking straight down the middle of the V, so the centre record is pure spine
+         and the covers either side visibly recede. */
+      stage.style.perspective = Math.round(s.size * 2.3) + "px";
+      stage.style.perspectiveOrigin = "calc(50% + " + s.anchor.toFixed(1) + "px) 50%";
+    } else {
+      stage.style.perspective = "";
+      stage.style.perspectiveOrigin = "";
     }
   }
 
@@ -39,12 +44,23 @@ export function createShelf(stage, opts) {
     const ad = Math.abs(d), sg = Math.sign(d), k = Math.min(ad, 1), rest = Math.max(ad - 1, 0);
     const S = s.size;
     if (s.layout === "rack") {
-      /* Every record turned the same way, packed tight like a real shelf: you see the spine
-         and a narrow sliver of the cover. The ones near the middle lean a touch closer. */
-      const x = d * rackPitch() + s.anchor;
-      const z = -Math.min(ad, 12) * 3;
-      const ry = -66 + clamp(d, -6, 6) * 0.5;
-      return { t: "translate3d(" + x.toFixed(1) + "px,0," + z.toFixed(1) + "px) rotateY(" + ry.toFixed(1) + "deg)", shade: Math.min(ad * 0.025, 0.35) };
+      /* A mirrored V. The current record stands side-on in the middle, so you see only its spine.
+         Records either side turn their covers in toward it, spine on the outside nearest you and the
+         cover receding toward the middle, tucked behind the next spine in. Spines sit on an even
+         rhythm with clear gaps, and records further out drift back and flatten a little. */
+      const P = rackPitch();
+      const e = k * k * (3 - 2 * k); /* smoothstep 0..1 across the first record */
+      const th = (90 - 13 * e - Math.min(rest, 5) * 2.2) * Math.PI / 180; /* 90 in the middle, ~74 next to it, ~54 far out */
+      const X = d * P + s.anchor;
+      const Z = -Math.min(rest, 8) * S * 0.07;
+      const half = S / 2, c = Math.cos(th), sn = Math.sin(th);
+      /* Left side turns positive (left spine shows), right side negative (right spine shows);
+         placed so the spine, not the box centre, lands on X. */
+      const left = d < 0 || (d === 0 && s.pos > s.target);
+      const cx = left ? X + half * c : X - half * c;
+      const cz = Z - half * sn;
+      const deg = (left ? 1 : -1) * th * 180 / Math.PI;
+      return { t: "translate3d(" + cx.toFixed(1) + "px,0," + cz.toFixed(1) + "px) rotateY(" + deg.toFixed(2) + "deg)", shade: Math.min(0.06 + rest * 0.05, 0.4) * k, edge: ad < 0.12 };
     }
     const pitch = Math.max(16, S * 0.085);
     const y = sg * (k * (S * 0.62) + rest * pitch);
@@ -54,7 +70,7 @@ export function createShelf(stage, opts) {
     return { t: "translate3d(0," + y.toFixed(1) + "px," + z.toFixed(1) + "px) rotateX(" + rx.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")", shade: Math.min(0.12 * k + rest * 0.05, 0.65) };
   }
 
-  function rackPitch() { return Math.max(18, s.size * 0.2); }
+  function rackPitch() { return Math.max(34, s.size * 0.34); }
 
   function range() {
     const r = stage.getBoundingClientRect();
@@ -94,6 +110,7 @@ export function createShelf(stage, opts) {
       el.style.transform = p.t;
       el.style.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
       el.style.setProperty("--shade", p.shade.toFixed(2));
+      if (!!p.edge !== el.classList.contains("edge")) el.classList.toggle("edge", !!p.edge);
     }
     const cur = clamp(Math.round(s.pos), 0, s.n - 1);
     if (cur !== s.current) {

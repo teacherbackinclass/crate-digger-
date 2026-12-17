@@ -27,10 +27,14 @@ Scan your vinyl, then flip through your collection like a crate. Works in any br
 
 ## Collection views
 
-- **Flip**: a carousel. Swipe, drag with the mouse, use the mouse wheel, the arrow buttons, or the left and right arrow keys. Enter opens the record.
-- **Covers**: front covers in a grid, tap one to flip it to the back. Your own photos are used first, then Discogs images.
+- **Rack**: records stand side by side on a shelf, turned so you see each spine and a sliver of the cover. Swipe, drag with the mouse, use the wheel, the arrows or the left/right keys. **Lights on/off** switches between a dark and a light shelf. On wide screens a frosted panel shows the record count and filters by category.
+- **Stack**: sleeves layered vertically, receding above and below a hero cover. Swipe or drag up and down, or use the up/down keys.
+- **Covers**: front covers in a grid; tap to flip to the back.
 - **List**: collapsible drop-down sections per category, plus a "Jump to a record" menu.
-- **Group by** genre, style, decade, artist A–Z or your own shelves. Category chips filter to one group.
+- **Inspect** a record (tap the middle one, or press Enter): tap the sleeve to cycle front → record sliding out (in its real vinyl colour) → back, or jump with the Front / Record / Back buttons. Details and the track list, grouped by side with durations, sit underneath.
+- **Group by** genre, style, decade, artist A–Z or your own shelves.
+
+The shelf only draws the records near the screen and handles dragging and momentum itself, so it stays smooth with big collections.
 
 ## Development
 
@@ -40,6 +44,6 @@ No build step. Serve the folder over http and open it:
 python3 -m http.server 8000
 ```
 
-Files: `index.html`, `css/app.css`, `js/app.js` (UI), `js/db.js` (IndexedDB), `js/discogs.js` (rate-limited API queue), `js/scanner.js` (camera + barcode reader), `sw.js` (offline cache: bump `VERSION` when files change), `manifest.webmanifest`.
+Files: `index.html`, `css/app.css`, `js/app.js` (UI), `js/db.js` (IndexedDB), `js/discogs.js` (rate-limited API queue), `js/scanner.js` (camera + barcode reader), `js/shelf.js` (3D rack and stack), `sw.js` (offline cache: bump `VERSION` when files change), `manifest.webmanifest`.
 
 Data from the first version (saved in localStorage) is moved into the new storage automatically on first launch.

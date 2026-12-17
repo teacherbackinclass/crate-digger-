@@ -1,12 +1,13 @@
 import { db, askPersistent, storageInfo, uid } from "./db.js";
 import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
+import { createShelf } from "./shelf.js";
 
-const VERSION = "2.1.0";
+const VERSION = "2.2.0";
 
 /* =================== State =================== */
 let records = [];
-const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "carousel" };
+const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "rack", lights: "dark" };
 const ui = { view: "scan", category: "__all", search: "", attention: false, flipAll: false, carId: null, sessionIds: [], sheetId: null };
 const photoUrls = new Map();
 
@@ -173,7 +174,7 @@ function slim(c) {
 }
 function applyCandidate(r, c) {
   Object.assign(r, slim(c));
-  r.back = ""; r.images = []; r.tracklist = []; r.detailed = false; r.vinylColor = "";
+  r.back = ""; r.images = []; r.tracklist = []; r.detailed = false; r.vinylColor = ""; r.vinylText = "";
 }
 
 async function lookup(r, priority = 1, query) {
@@ -221,7 +222,7 @@ async function fetchDetails(r, priority = 2) {
       artist: d.artist || cur.artist, title: d.title || cur.title, year: d.year || cur.year, country: d.country || cur.country,
       label: d.label || cur.label, catno: d.catno || cur.catno, format: d.format || cur.format,
       genres: d.genres.length ? d.genres : cur.genres, styles: d.styles.length ? d.styles : cur.styles,
-      cover: d.cover || cur.cover, back: d.back, vinylColor: d.vinylColor || cur.vinylColor || "", images: d.images, tracklist: d.tracklist, url: d.url, detailed: true
+      cover: d.cover || cur.cover, back: d.back, vinylColor: d.vinylColor || cur.vinylColor || "", vinylText: d.vinylText || cur.vinylText || "", images: d.images, tracklist: d.tracklist, url: d.url, detailed: true
     });
     saveRec(cur);
     if (ui.sheetId === cur.id) renderSheet();
@@ -463,164 +464,101 @@ function renderCollection() {
   const empty = $("col-empty");
   empty.hidden = list.length > 0;
   empty.textContent = records.length ? "Nothing matches. Clear the search or pick All." : "Your crate is empty. Head to Scan and start digging.";
-  ["carousel", "covers", "list"].forEach((m) => { $("mode-" + m).hidden = settings.mode !== m || !list.length; });
+  const isShelf = settings.mode === "rack" || settings.mode === "stack";
+  $("mode-shelf").hidden = !isShelf || !list.length;
+  $("mode-covers").hidden = settings.mode !== "covers" || !list.length;
+  $("mode-list").hidden = settings.mode !== "list" || !list.length;
   document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === settings.mode)));
   if (!list.length) return;
-  if (settings.mode === "carousel") renderCarousel(list);
+  if (isShelf) renderShelf(list);
   if (settings.mode === "covers") renderCovers(list);
   if (settings.mode === "list") renderList(list);
 }
 
-/* =================== View 1: Flip (carousel) =================== */
-const track = $("car-track");
-let carList = [];
-let carIndex = 0;
-let carBack = false;
-
-/* Sleeves overlap like records leaning in a crate, so the distance between them is less than their width. */
-function slideWidth() {
-  const s = track.children;
-  if (s.length > 1) return s[1].offsetLeft - s[0].offsetLeft || 1;
-  return s[0] ? s[0].offsetWidth : 1;
-}
-
-function renderCarousel(list) {
-  carList = list;
-  let want = Math.max(0, list.findIndex((r) => r.id === ui.carId));
-  track.innerHTML = list.map((r, i) =>
-    '<li class="slide" data-i="' + i + '" aria-roledescription="slide" aria-label="' + (i + 1) + " of " + list.length + ": " + esc(displayArtist(r) + ", " + displayTitle(r)) + '">' +
-      '<span class="sl">' + disc(r) + (i === want && carBack ? art(r, "back") : art(r)) + "</span></li>").join("");
-  hydratePhotos(track);
-  const sc = $("scrubber");
-  sc.max = String(Math.max(0, list.length - 1));
-  carIndex = -1;
-  /* Jump without animation to the record we were on. */
-  track.scrollLeft = want * slideWidth();
-  updateCarousel(true, true);
-}
-
-/* Records near the middle face you; the further out, the more they turn until only a sliver
-   of the sleeve shows, like flipping through a packed shelf. */
-function updateCarousel(force, all) {
-  const w = slideWidth();
-  const pos = track.scrollLeft / w;
-  const idx = Math.max(0, Math.min(carList.length - 1, Math.round(pos)));
-  const slides = track.children;
-  const full = slides[0] ? slides[0].offsetWidth : 0;
-  const from = all ? 0 : Math.max(0, Math.floor(pos) - 30), to = all ? slides.length - 1 : Math.min(slides.length - 1, Math.ceil(pos) + 30);
-  for (let i = from; i <= to; i++) {
-    const d = i - pos, ad = Math.min(Math.abs(d), 1), sg = Math.sign(d);
-    const st = slides[i].style;
-    st.setProperty("--tx", (sg * ad * full * 0.42).toFixed(1) + "px");
-    st.setProperty("--ry", (-sg * ad * 72).toFixed(1) + "deg");
-    st.setProperty("--sc", (1 - ad * 0.1).toFixed(3));
-    st.setProperty("--shade", (Math.min(Math.abs(d), 6) * 0.07 + ad * 0.12).toFixed(2));
-    st.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
-  }
-  if (idx !== carIndex || force) {
-    if (slides[carIndex]) slides[carIndex].classList.remove("current");
-    if (carBack && slides[carIndex] && carList[carIndex]) { slides[carIndex].querySelector(".art").outerHTML = art(carList[carIndex]); hydratePhotos(slides[carIndex]); }
-    if (idx !== carIndex) carBack = false;
-    carIndex = idx;
-    if (slides[idx]) slides[idx].classList.add("current");
-    const r = carList[idx];
+/* =================== Views 1 and 2: Rack and Stack (3D shelf) =================== */
+let shelfList = [];
+const shelfStage = $("shelf");
+const shelf = createShelf(shelfStage, {
+  renderItem(i) {
+    const r = shelfList[i];
+    if (!r) return "";
+    const spine = '<span>' + esc(displayArtist(r)) + " · " + esc(displayTitle(r)) + "</span>";
+    const c = hue(r.artist + r.title);
+    return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
+      '<div class="rk-spine rk-l" style="--sp:' + c + '">' + spine + '</div><div class="rk-spine rk-r" style="--sp:' + c + '">' + spine + "</div>" +
+      '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
+  },
+  hydrate: (el) => hydratePhotos(el),
+  onCurrent(i) {
+    const r = shelfList[i];
     ui.carId = r ? r.id : null;
-    $("scrubber").value = String(idx);
-    $("car-prev").disabled = idx <= 0;
-    $("car-next").disabled = idx >= carList.length - 1;
-    renderCarInfo(r);
+    $("scrubber").value = String(i);
+    $("car-prev").disabled = i <= 0;
+    $("car-next").disabled = i >= shelfList.length - 1;
+    renderCarInfo(r, i);
+  },
+  onActivate(i) { if (shelfList[i]) openSheet(shelfList[i].id); }
+});
+
+function renderShelf(list) {
+  const sameList = list.length === shelfList.length && list.every((r, i) => r === shelfList[i]);
+  const layout = settings.mode;
+  if (sameList && shelfStage.dataset.layout === layout) {
+    if (shelfStage.classList.contains("dragging")) return;
+    for (let i = 0; i < list.length; i++) shelf.refresh(i);
+    renderCarInfo(list[shelf.index], shelf.index);
+    renderShelfPanel(list);
+    return;
   }
+  shelfList = list;
+  const want = Math.max(0, list.findIndex((r) => r.id === ui.carId));
+  shelfStage.classList.toggle("light", settings.lights === "light");
+  shelfStage.classList.toggle("dark", settings.lights !== "light");
+  $("lights-btn").setAttribute("aria-pressed", String(settings.lights === "light"));
+  $("lights-btn").textContent = settings.lights === "light" ? "Lights off" : "Lights on";
+  $("scrubber").max = String(Math.max(0, list.length - 1));
+  shelfStage.parentElement.classList.toggle("vertical", layout === "stack");
+  $("car-prev").setAttribute("aria-label", layout === "stack" ? "Record above" : "Previous record");
+  $("car-next").setAttribute("aria-label", layout === "stack" ? "Record below" : "Next record");
+  shelf.set(list.length, want, layout);
+  renderShelfPanel(list);
 }
 
-function renderCarInfo(r) {
+/* Frosted panel over the shelf (wide screens): how many records, and the categories to filter by. */
+function renderShelfPanel(list) {
+  const counts = new Map();
+  const q = ui.search.trim().toLowerCase();
+  records.forEach((r) => { if (matchesSearch(r, q) && (!ui.attention || needsLook(r))) { const g = groupOf(r); counts.set(g, (counts.get(g) || 0) + 1); } });
+  const groups = [...counts.keys()].sort(groupCompare);
+  $("shelf-panel").innerHTML =
+    '<div class="sp-count"><b>' + list.length + "</b><span>" + (list.length === 1 ? "record" : "records") + "</span></div>" +
+    '<div class="sp-list"><button type="button" data-cat="__all" aria-pressed="' + (ui.category === "__all") + '">All</button>' +
+    groups.map((g) => '<button type="button" data-cat="' + esc(g) + '" aria-pressed="' + (ui.category === g) + '">' + esc(g) + " <i>" + counts.get(g) + "</i></button>").join("") + "</div>";
+}
+$("shelf-panel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cat]"); if (!b) return;
+  ui.category = b.dataset.cat; ui.carId = null; renderCollection();
+});
+$("lights-btn").addEventListener("click", () => {
+  saveSetting("lights", settings.lights === "light" ? "dark" : "light");
+  shelfList = []; renderCollection();
+});
+
+function renderCarInfo(r, i) {
   const box = $("car-info");
   if (!r) { box.innerHTML = ""; return; }
   const tags = [r.year, ...(r.genres || []), ...(r.styles || []).slice(0, 2), r.shelf].filter(Boolean);
   box.innerHTML =
     '<span class="eyebrow">' + esc(groupOf(r)) + "</span>" +
     '<div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + "</div>" +
-    '<div class="sub">' + esc([r.year, r.label, r.format].filter(Boolean).join(" · ")) + "</div>" +
     (tags.length ? '<div class="tags">' + tags.map((t) => '<span class="tag">' + esc(t) + "</span>").join("") + "</div>" : "") +
-    '<div class="row"><button class="btn small go" type="button" data-open="' + r.id + '">Details</button>' +
-    '<button class="btn small" type="button" id="car-flip" aria-pressed="' + carBack + '">' + (carBack ? "Show front" : "Show back") + "</button></div>" +
-    '<span class="sub">' + (carIndex + 1) + " of " + carList.length + "</span>";
+    '<div class="row"><button class="btn small go" type="button" data-open="' + r.id + '">Inspect</button></div>' +
+    '<span class="sub">' + (i + 1) + " of " + shelfList.length + "</span>";
 }
 
-function goTo(i, smooth = true) {
-  i = Math.max(0, Math.min(carList.length - 1, i));
-  track.scrollTo({ left: i * slideWidth(), behavior: smooth && !reduceMotion() ? "smooth" : "auto" });
-}
-function reduceMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
-
-let carRaf = 0;
-track.addEventListener("scroll", () => {
-  cancelAnimationFrame(carRaf);
-  carRaf = requestAnimationFrame(() => updateCarousel());
-}, { passive: true });
-$("car-prev").addEventListener("click", () => goTo(carIndex - 1));
-$("car-next").addEventListener("click", () => goTo(carIndex + 1));
-$("scrubber").addEventListener("input", (e) => goTo(Number(e.target.value), false));
-track.addEventListener("keydown", (e) => {
-  const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, PageDown: 5, PageUp: -5 }[e.key];
-  if (k) { e.preventDefault(); goTo(carIndex + k); }
-  else if (e.key === "Home") { e.preventDefault(); goTo(0); }
-  else if (e.key === "End") { e.preventDefault(); goTo(carList.length - 1); }
-  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (carList[carIndex]) openSheet(carList[carIndex].id); }
-});
-/* Mouse wheel: one notch moves one record, vertical wheels included. */
-let wheelAt = 0, wheelAcc = 0;
-track.addEventListener("wheel", (e) => {
-  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-  if (!d) return;
-  e.preventDefault();
-  wheelAcc += d;
-  const now = performance.now();
-  if (Math.abs(wheelAcc) > 30 && now - wheelAt > 160) {
-    goTo(carIndex + Math.sign(wheelAcc));
-    wheelAt = now; wheelAcc = 0;
-  }
-}, { passive: false });
-/* Mouse drag (touch already swipes natively). */
-let drag = null;
-track.addEventListener("pointerdown", (e) => {
-  if (e.pointerType !== "mouse" || e.button !== 0) return;
-  drag = { x: e.clientX, left: track.scrollLeft, moved: false, id: e.pointerId };
-});
-track.addEventListener("pointermove", (e) => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x;
-  if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; track.classList.add("dragging"); track.setPointerCapture(drag.id); }
-  if (drag.moved) track.scrollLeft = drag.left - dx;
-});
-function endDrag(e) {
-  if (!drag) return;
-  const d = drag; drag = null;
-  if (!d.moved) return;
-  track.classList.remove("dragging");
-  const w = slideWidth(), dx = e.clientX - d.x;
-  let i = Math.round(track.scrollLeft / w);
-  if (Math.abs(dx) > w * 0.15 && i === Math.round(d.left / w)) i -= Math.sign(dx);
-  goTo(i);
-  track._suppressClick = true;
-  setTimeout(() => { track._suppressClick = false; }, 50);
-}
-track.addEventListener("pointerup", endDrag);
-track.addEventListener("pointercancel", endDrag);
-track.addEventListener("click", (e) => {
-  if (track._suppressClick) return;
-  const s = e.target.closest(".slide"); if (!s) return;
-  const i = Number(s.dataset.i);
-  if (i === carIndex) openSheet(carList[i].id); else goTo(i);
-});
-$("car-info").addEventListener("click", (e) => {
-  if (e.target.id !== "car-flip") return;
-  carBack = !carBack;
-  const s = track.children[carIndex], r = carList[carIndex];
-  if (s && r) { s.querySelector(".art").outerHTML = art(r, carBack ? "back" : "front"); hydratePhotos(s); }
-  renderCarInfo(r);
-  $("car-flip").focus();
-});
-window.addEventListener("resize", () => { if (settings.mode === "carousel" && ui.view === "collection") goTo(carIndex, false); });
+$("car-prev").addEventListener("click", () => shelf.step(-1));
+$("car-next").addEventListener("click", () => shelf.step(1));
+$("scrubber").addEventListener("input", (e) => shelf.goTo(Number(e.target.value), false));
 
 /* =================== View 2: Covers (front and back) =================== */
 function groupsOf(list) {
@@ -695,23 +633,25 @@ $("sort-by").addEventListener("change", (e) => { saveSetting("sortBy", e.target.
 /* Any element with data-open opens that record. */
 document.addEventListener("click", (e) => {
   const o = e.target.closest("[data-open]");
-  if (o && !o.closest("#car-track")) openSheet(o.dataset.open);
+  if (o && !o.closest("#shelf")) openSheet(o.dataset.open);
   const g = e.target.closest("[data-goto]");
   if (g) showView(g.dataset.goto);
 });
 
 /* Arrow keys flip the crate from anywhere in the collection, unless you're typing. */
 document.addEventListener("keydown", (e) => {
-  if (ui.view !== "collection" || settings.mode !== "carousel" || $("sheet").open) return;
-  if (e.target.closest("input, select, textarea, [contenteditable], #car-track")) return;
-  if (e.key === "ArrowRight") { e.preventDefault(); goTo(carIndex + 1); }
-  if (e.key === "ArrowLeft") { e.preventDefault(); goTo(carIndex - 1); }
+  if (ui.view !== "collection" || (settings.mode !== "rack" && settings.mode !== "stack") || $("sheet").open) return;
+  if (e.target.closest("input, select, textarea, [contenteditable], #shelf")) return;
+  const fwd = settings.mode === "rack" ? "ArrowRight" : "ArrowDown", back = settings.mode === "rack" ? "ArrowLeft" : "ArrowUp";
+  if (e.key === fwd) { e.preventDefault(); shelf.step(1); }
+  if (e.key === back) { e.preventDefault(); shelf.step(-1); }
 });
 
 /* =================== Record details =================== */
 const sheet = $("sheet");
 function openSheet(id) {
   const r = byId(id); if (!r) return;
+  if (ui.sheetId !== id) ui.inspect = 0;
   ui.sheetId = id;
   renderSheet();
   if (!sheet.open) sheet.showModal();
@@ -734,7 +674,7 @@ function renderSheet() {
   const tags = [...(r.genres || []), ...(r.styles || [])];
   body.innerHTML =
     '<div class="sheet-top"><span class="eyebrow">' + esc(groupOf(r)) + '</span><button class="btn small" type="button" data-close>Done</button></div>' +
-    '<div class="hero"><div class="hero-rec">' + disc(r, "out") + art(r) + "</div></div>" +
+    inspectStage(r) +
     '<div class="hero-text"><h2 id="sheet-title">' + esc(displayTitle(r)) + '</h2><div class="hero-artist">' + esc(displayArtist(r)) + "</div>" +
     (!editable && (r.year || tags.length) ? '<div class="tags pills">' + [r.year, ...tags].filter(Boolean).map((t, i) => '<span class="tag' + (i === 0 && r.year ? " hot" : "") + '">' + esc(t) + "</span>").join("") + "</div>" : "") + "</div>" +
     status +
@@ -747,12 +687,15 @@ function renderSheet() {
       '<label class="field">Title<input class="input" data-edit="title" value="' + esc(r.title) + '"></label>' +
       '<div class="two"><label class="field">Year<input class="input" inputmode="numeric" data-edit="year" value="' + esc(r.year) + '"></label>' +
       '<label class="field">Genre<input class="input" list="genre-list" data-edit="genre" value="' + esc(r.genres[0] || "") + '"></label></div></div>'
-      : '<dl class="facts">' + fact("Year", r.year) + fact("Label", r.label) + fact("Cat #", r.catno) + fact("Format", r.format) + fact("Country", r.country) + fact("Barcode", r.barcode) + "</dl>") +
-    "<h3>Front &amp; back</h3><div class=\"covers2\">" + slot(r, "front") + slot(r, "back") + "</div>" +
+      : '<dl class="facts">' + fact("Released", r.year) + fact("Label", [r.label, r.catno].filter(Boolean).join(" · ")) + fact("Format", r.format) +
+        (r.vinylColor || r.vinylText ? '<dt>Vinyl</dt><dd><span class="swatch" style="--vc:' + (r.vinylColor || "#120818") + '"></span>' + esc(r.vinylText || "Coloured") + "</dd>" : "") +
+        fact("Genre", (r.genres || []).join(", ")) + fact("Style", (r.styles || []).join(", ")) + fact("Country", r.country) + fact("Barcode", r.barcode) + "</dl>") +
+    trackList(r) +
+    "<h3>Your copy</h3>" +
     '<div class="two"><label class="field">My shelf<input class="input" list="shelf-list" data-edit="shelf" placeholder="e.g. Living room, Sell" value="' + esc(r.shelf) + '"></label>' +
     '<label class="field">Copies<input class="input" type="number" min="1" max="99" data-edit="qty" value="' + r.qty + '"></label></div>' +
     '<label class="field">Notes<textarea class="input" data-edit="notes" placeholder="Condition, where you found it, price…">' + esc(r.notes) + "</textarea></label>" +
-    (r.tracklist && r.tracklist.length ? "<h3>Tracklist</h3><ol class=\"tracks\">" + r.tracklist.map((t) => '<li><span class="p">' + esc(t.pos) + "</span><span>" + esc(t.title) + '</span><span class="d">' + esc(t.dur) + "</span></li>").join("") + "</ol>" : "") +
+    "<h3>Your photos</h3><div class=\"covers2\">" + slot(r, "front") + slot(r, "back") + "</div>" +
     (r.candidates && r.candidates.length > 1 ?
       '<details class="drawer"' + (r.status === "pick" ? " open" : "") + "><summary>Not the right pressing? (" + r.candidates.length + ')</summary><div class="picks">' +
       r.candidates.map((c, i) => '<button type="button" data-pick="' + i + '" aria-current="' + (c.discogsId === r.discogsId) + '">' + art({ ...c, status: "matched", source: { kind: "query" } }) +
@@ -763,6 +706,44 @@ function renderSheet() {
     '<span id="remove-confirm" hidden><b>Remove it?</b> <button class="btn small hot" type="button" data-remove-yes>Yes</button> <button class="btn small ghost" type="button" data-remove-no>No</button></span></div>';
   hydratePhotos(body);
 }
+/* Inspection stage: tap cycles front → record peeking out → back, or jump with the buttons. */
+const INSPECT = ["Front", "Record", "Back"];
+function inspectStage(r) {
+  const st = ui.inspect || 0;
+  return '<div class="inspect" data-state="' + st + '">' +
+    '<button class="insp-stage" type="button" data-cycle aria-label="Showing ' + INSPECT[st].toLowerCase() + '. Tap for the next view.">' +
+    disc(r, "insp-disc") +
+    '<span class="insp-sleeve"><span class="insp-face front">' + art(r) + '</span><span class="insp-face back">' + art(r, "back") + "</span></span></button>" +
+    '<div class="insp-steps" role="group" aria-label="View">' +
+    INSPECT.map((n, i) => '<button type="button" class="chip-btn" data-state="' + i + '" aria-pressed="' + (i === st) + '">' + n + "</button>").join("") + "</div></div>";
+}
+function setInspect(st) {
+  ui.inspect = st;
+  const box = document.querySelector("#sheet-body .inspect");
+  if (!box) return;
+  box.dataset.state = String(st);
+  box.querySelector(".insp-stage").setAttribute("aria-label", "Showing " + INSPECT[st].toLowerCase() + ". Tap for the next view.");
+  box.querySelectorAll(".insp-steps button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.state) === st)));
+}
+
+/* Track list grouped by side (A1, A2… B1), with durations and a running total. */
+function trackList(r) {
+  const tl = r.tracklist || [];
+  if (!tl.length) return r.discogsId && !r.detailed ? '<p class="hint">Loading the track list…</p>' : "";
+  const sides = [];
+  for (const t of tl) {
+    const m = /^([A-Z])\d*/i.exec(t.pos || "");
+    const side = m ? "Side " + m[1].toUpperCase() : (/^\d/.test(t.pos || "") ? "Tracks" : "");
+    if (!sides.length || sides[sides.length - 1].name !== side) sides.push({ name: side, tracks: [] });
+    sides[sides.length - 1].tracks.push(t);
+  }
+  const secs = tl.reduce((a, t) => { const p = String(t.dur || "").split(":").map(Number); return a + (p.length === 2 && !p.some(isNaN) ? p[0] * 60 + p[1] : 0); }, 0);
+  const total = secs ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : "";
+  return '<div class="tl-head"><h3>' + tl.length + " tracks</h3>" + (total ? '<span class="d">' + total + "</span>" : "") + "</div>" +
+    sides.map((sd) => (sd.name ? '<div class="side">' + esc(sd.name) + "</div>" : "") + '<ol class="tracks">' +
+      sd.tracks.map((t) => '<li><button type="button" class="trk"><span class="p">' + esc(t.pos) + '</span><span class="tt">' + esc(t.title) + '</span><span class="d">' + esc(t.dur) + "</span></button></li>").join("") + "</ol>").join("");
+}
+
 function slot(r, side) {
   const has = side === "front" ? r.photoFront : r.photoBack;
   return '<div class="cover-slot"><span class="lbl">' + (side === "front" ? "Front" : "Back") + "</span>" + art(r, side) +
@@ -775,6 +756,9 @@ sheetBody.addEventListener("click", async (e) => {
   const r = byId(ui.sheetId); if (!r) return;
   const t = e.target.closest("button"); if (!t) return;
   if (t.hasAttribute("data-close")) { sheet.close(); return; }
+  if (t.hasAttribute("data-cycle")) { setInspect(((ui.inspect || 0) + 1) % 3); return; }
+  if (t.dataset.state !== undefined && t.closest(".insp-steps")) { setInspect(Number(t.dataset.state)); return; }
+  if (t.classList.contains("trk")) { sheetBody.querySelectorAll(".trk.on").forEach((x) => { if (x !== t) x.classList.remove("on"); }); t.classList.toggle("on"); return; }
   if (t.dataset.photoSide) { photoSide = t.dataset.photoSide; $("photo-take").click(); return; }
   if (t.dataset.unphoto) {
     const key = t.dataset.unphoto === "front" ? "photoFront" : "photoBack";
@@ -1051,6 +1035,7 @@ async function boot() {
   if (settings.username) setConn("ok", "Connected as " + settings.username);
   $("opt-sync").checked = settings.sync;
   $("opt-sound").checked = settings.sound;
+  if (settings.mode === "carousel") settings.mode = "rack";
   $("group-by").value = settings.groupBy;
   $("sort-by").value = settings.sortBy;
   $("install-card").hidden = isStandalone();

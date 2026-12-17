@@ -161,7 +161,8 @@
     <div class="col-head">
       <h2 class="title-xl" id="col-h">My crate <span class="muted" id="col-total"></span></h2>
       <div class="seg" role="group" aria-label="View">
-        <button type="button" data-mode="carousel" aria-pressed="true">Flip</button>
+        <button type="button" data-mode="rack" aria-pressed="true">Rack</button>
+        <button type="button" data-mode="stack" aria-pressed="false">Stack</button>
         <button type="button" data-mode="covers" aria-pressed="false">Covers</button>
         <button type="button" data-mode="list" aria-pressed="false">List</button>
       </div>
@@ -192,11 +193,14 @@
     <div class="cats" id="cats" role="group" aria-label="Categories"></div>
     <button class="attention" id="attention" type="button" hidden></button>
 
-    <!-- Flip (carousel) -->
-    <div class="mode" id="mode-carousel">
-      <div class="carousel" id="carousel">
+    <!-- Rack and Stack share one 3D shelf -->
+    <div class="mode" id="mode-shelf">
+      <div class="carousel">
+        <div class="shelf-stage dark" id="shelf" tabindex="0" aria-roledescription="record shelf" aria-label="Your records. Arrow keys move through them, Enter inspects one.">
+          <div class="shelf-panel" id="shelf-panel"></div>
+          <button class="chip-btn lights" type="button" id="lights-btn" aria-pressed="false">Lights on</button>
+        </div>
         <button class="car-arrow prev" type="button" id="car-prev" aria-label="Previous record">‹</button>
-        <ul class="car-track" id="car-track" tabindex="0" aria-label="Records. Use left and right arrow keys to flip through." aria-roledescription="carousel"></ul>
         <button class="car-arrow next" type="button" id="car-next" aria-label="Next record">›</button>
       </div>
       <input type="range" class="scrubber" id="scrubber" min="0" max="0" value="0" aria-label="Jump through the crate">

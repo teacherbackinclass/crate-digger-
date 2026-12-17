@@ -635,12 +635,11 @@ details.group > summary .count { margin-left: auto; }
 .carousel.vertical .car-arrow.next { top: auto; bottom: 10px; }
 
 /* ---------- Rack v2: spines only, pull a record out ---------- */
-.shelf-stage[data-layout="rack"] .rk-l,
 .shelf-stage[data-layout="rack"] .rk-edge { display: none; }
 .shelf-stage[data-layout="rack"] .rk.on .rk-front .art { border-color: var(--line); box-shadow: none; }
 .shelf-stage[data-layout="rack"] .rk.on .badge { display: none; }
-.shelf-stage[data-layout="rack"] { --thick: max(14px, calc(var(--size) * .085)); }
-.rk-spine.pic { background-color: var(--sp); background-size: auto 100%, auto 100%; background-position: left center, left center; }
+.shelf-stage[data-layout="rack"] { --thick: max(12px, calc(var(--size) * .06)); }
+.rk-spine.pic { background-color: var(--sp); background-size: auto 100%, auto 100%; background-position: left center, left center; background-clip: padding-box; background-repeat: no-repeat; }
 .rk-spine.pic span { color: var(--cream); text-shadow: 0 1px 2px var(--line); }
 .shelf-frost {
   position: absolute; inset: 0; z-index: 2500; background: rgba(13,5,17,.38);
@@ -671,3 +670,7 @@ details.group > summary .count { margin-left: auto; }
 .shelf-details .hero-text h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; }
 @media (prefers-reduced-motion: reduce) { .shelf-focus.pull .inspect, .shelf-frost, .shelf-details { animation: none; } }
 .shelf-stage img { -webkit-user-drag: none; user-select: none; }
+/* Rack v3: the middle record is side-on, so only its spine shows. */
+.shelf-stage[data-layout="rack"] .rk.edge .rk-front { visibility: hidden; }
+.shelf-world { pointer-events: none; }
+.shelf-world .rk { pointer-events: auto; }

@@ -27,7 +27,7 @@ Scan your vinyl, then flip through your collection like a crate. Works in any br
 
 ## Collection views
 
-- **Rack**: records stand side by side on a shelf, all turned the same way so you see each spine and a narrow sliver of the cover, never the full front. Swipe, drag with the mouse, use the wheel, the arrows or the left/right keys. **Lights on/off** switches between a dark and a light shelf. On wide screens a frosted panel shows the record count and filters by category.
+- **Rack**: records stand in a mirrored V. The one in the middle is side-on, so you see only its spine; records either side turn their covers in toward it, with even gaps between spines. Swipe, drag with the mouse, use the wheel, the arrows or the left/right keys. **Lights on/off** switches between a dark and a light shelf. On wide screens a frosted panel shows the record count and filters by category.
 - **Stack**: sleeves layered vertically, receding above and below a hero cover. Swipe or drag up and down, or use the up/down keys.
 - **Covers**: front covers in a grid; tap to flip to the back.
 - **List**: collapsible drop-down sections per category, plus a "Jump to a record" menu.

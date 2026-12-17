@@ -3,7 +3,7 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 
-const VERSION = "2.3.0";
+const VERSION = "2.4.0";
 
 /* =================== State =================== */
 let records = [];
@@ -488,7 +488,7 @@ const shelf = createShelf(shelfStage, {
     const pic = r.cover && !r.photoFront ? ";background-image:linear-gradient(rgba(13,5,17,.5),rgba(13,5,17,.5)),url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
     return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
       '<div class="rk-spine rk-r' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
-      '<div class="rk-spine rk-l" style="--sp:' + c + '">' + text + "</div>" +
+      '<div class="rk-spine rk-l' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
       '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
   },
   hydrate: (el) => hydratePhotos(el),

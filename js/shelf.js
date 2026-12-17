@@ -30,12 +30,15 @@ export function createShelf(stage, opts) {
       const pr = panel && panel.offsetParent ? panel.getBoundingClientRect() : null;
       if (pr && pr.width) s.anchor = (pr.right - r.left) / 2;
       /* A close camera, looking straight down the middle of the V, so the centre record is pure spine
-         and the covers either side visibly recede. */
-      stage.style.perspective = Math.round(s.size * 2.3) + "px";
-      stage.style.perspectiveOrigin = "calc(50% + " + s.anchor.toFixed(1) + "px) 50%";
+         and the covers either side visibly recede. The perspective lives on the inner world, not the
+         stage: Safari drops a parent's perspective inside a rounded, clipped box and draws it flat. */
+      stage.style.perspective = "none";
+      world.style.transformOrigin = "calc(50% + " + s.anchor.toFixed(1) + "px) 50%";
+      world.style.transform = "perspective(" + Math.round(s.size * 2.3) + "px)";
     } else {
       stage.style.perspective = "";
-      stage.style.perspectiveOrigin = "";
+      world.style.transform = "";
+      world.style.transformOrigin = "";
     }
   }
 
@@ -50,9 +53,12 @@ export function createShelf(stage, opts) {
          rhythm with clear gaps, and records further out drift back and flatten a little. */
       const P = rackPitch();
       const e = k * k * (3 - 2 * k); /* smoothstep 0..1 across the first record */
-      const th = (90 - 13 * e - Math.min(rest, 5) * 2.2) * Math.PI / 180; /* 90 in the middle, ~74 next to it, ~54 far out */
       const X = d * P + s.anchor;
       const Z = -Math.min(rest, 8) * S * 0.07;
+      /* Every cover should *look* equally steep. Records off to the side are seen at an angle, so
+         turn them further by that viewing angle; otherwise the outer covers open up and fill the gaps. */
+      const view = Math.atan((ad * P) / (S * 2.3)) * 180 / Math.PI;
+      const th = (90 - e * (90 - (73 + view))) * Math.PI / 180;
       const half = S / 2, c = Math.cos(th), sn = Math.sin(th);
       /* Left side turns positive (left spine shows), right side negative (right spine shows);
          placed so the spine, not the box centre, lands on X. */
@@ -70,7 +76,7 @@ export function createShelf(stage, opts) {
     return { t: "translate3d(0," + y.toFixed(1) + "px," + z.toFixed(1) + "px) rotateX(" + rx.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")", shade: Math.min(0.12 * k + rest * 0.05, 0.65) };
   }
 
-  function rackPitch() { return Math.max(34, s.size * 0.34); }
+  function rackPitch() { return Math.max(40, s.size * 0.4); }
 
   function range() {
     const r = stage.getBoundingClientRect();
@@ -189,7 +195,10 @@ export function createShelf(stage, opts) {
   }
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);
-  stage.addEventListener("lostpointercapture", release);
+  /* Only the stage losing capture ends a drag. On touch screens the record under your finger holds
+     the pointer at first; when the stage takes it over, that record's "lost capture" bubbles up here
+     and used to end the swipe before it started. */
+  stage.addEventListener("lostpointercapture", (e) => { if (e.target === stage) release(e); });
 
   let wheelAcc = 0, wheelT = 0;
   stage.addEventListener("wheel", (e) => {

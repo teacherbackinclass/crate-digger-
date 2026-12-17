@@ -3,7 +3,7 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 
-const VERSION = "2.4.0";
+const VERSION = "2.5.0";
 
 /* =================== State =================== */
 let records = [];

@@ -3,7 +3,7 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 
-const VERSION = "2.5.0";
+const VERSION = "2.6.0";
 
 /* =================== State =================== */
 let records = [];
@@ -99,8 +99,32 @@ function art(r, side = "front") {
 }
 /* The record inside the sleeve, drawn in its real vinyl colour when Discogs knows it. */
 function disc(r, cls = "") {
-  return '<span class="disc' + (cls ? " " + cls : "") + '" style="--vc:' + (r.vinylColor || "#120818") + ";--c1:" + hue(r.artist + r.title) + '" aria-hidden="true"></span>';
+  const kind = sizeOf(r).kind;
+  return '<span class="disc d-' + kind + (cls ? " " + cls : "") + '" style="--vc:' + (r.vinylColor || "#120818") + ";--c1:" + hue(r.artist + r.title) + '" aria-hidden="true"></span>';
 }
+/* Real sleeve sizes, relative to a 12" LP jacket (12.375 in square), read from the Discogs format text.
+   k scales the sleeve; t scales the spine (gatefolds and multi-disc sets are thicker). */
+const SLEEVES = {
+  lp: { k: 1, t: 1, label: '12"' },
+  ten: { k: 10.227 / 12.375, t: 0.9, label: '10"' },
+  seven: { k: 7.08 / 12.375, t: 0.75, label: '7"' },
+  cd: { k: 4.75 / 12.375, t: 1.1, label: "CD" }
+};
+function sizeOf(r) {
+  const f = " " + String(r.format || "").toLowerCase().replace(/[″”“]|''/g, '"') + " ";
+  const vinyl = /vinyl|\blp\b|acetate|lathe|flexi/.test(f);
+  let kind = "lp";
+  if (/[^\d]7"|\b7 ?-?inch/.test(f)) kind = "seven";
+  else if (/[^\d]10"|\b10 ?-?inch/.test(f)) kind = "ten";
+  else if (/[^\d]12"|\blp\b/.test(f)) kind = "lp";
+  else if (!vinyl && /\b(cd|cdr|sacd|hdcd|minimax)\b/.test(f)) kind = "cd";
+  const qty = Math.max(1, ...[...f.matchAll(/(\d+)\s*[×x]\s/g)].map((m) => Number(m[1]) || 1));
+  const base = SLEEVES[kind];
+  const t = base.t * (/gatefold/.test(f) ? 1.6 : 1) * (1 + Math.min(qty - 1, 3) * 0.45);
+  return { kind, k: base.k, t, label: base.label };
+}
+function sizeVars(r) { const z = sizeOf(r); return "--k:" + z.k.toFixed(3) + ";--tk:" + z.t.toFixed(2); }
+
 /* A cover that fails to load turns into the placeholder instead of a broken image. */
 document.addEventListener("error", (e) => {
   const img = e.target;
@@ -491,6 +515,7 @@ const shelf = createShelf(shelfStage, {
       '<div class="rk-spine rk-l' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
       '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
   },
+  sizeOf(i) { const r = shelfList[i]; return r ? sizeOf(r) : { k: 1, t: 1 }; },
   hydrate: (el) => hydratePhotos(el),
   onCurrent(i) {
     const r = shelfList[i];
@@ -645,7 +670,7 @@ function renderCovers(list) {
   box.innerHTML = groupsOf(list).map((g) =>
     '<h3 class="group-h">' + esc(g.name) + ' <span class="count">' + g.items.length + "</span></h3>" +
     '<div class="grid">' + g.items.map((r) =>
-      '<div class="tile"><button class="flip" type="button" data-flip="' + r.id + '" aria-pressed="' + ui.flipAll + '" aria-label="Flip cover of ' + esc(displayArtist(r) + ", " + displayTitle(r)) + '">' +
+      '<div class="tile"><button class="flip" type="button" style="' + sizeVars(r) + '" data-flip="' + r.id + '" aria-pressed="' + ui.flipAll + '" aria-label="Flip cover of ' + esc(displayArtist(r) + ", " + displayTitle(r)) + '">' +
       '<span class="flip-in"><span class="face front">' + art(r) + '<span class="side-tag">Front</span></span>' +
       '<span class="face back">' + art(r, "back") + '<span class="side-tag">Back</span></span></span></button>' +
       '<button class="cap" type="button" data-open="' + r.id + '"><div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + (r.year ? " · " + esc(r.year) : "") + "</div></button></div>"
@@ -671,7 +696,7 @@ function renderList(list) {
   $("list").innerHTML = groups.map((g) =>
     '<details class="group" data-g="' + esc(g.name) + '"' + (openAll || openNow.has(g.name) ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="count">' + g.items.length + "</span></summary>" +
     '<ul class="rows">' + g.items.map((r) =>
-      '<li><button type="button" data-open="' + r.id + '">' + art(r) + '<span class="meta"><div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + "</div></span>" +
+      '<li><button type="button" style="' + sizeVars(r) + '" data-open="' + r.id + '">' + art(r) + '<span class="meta"><div class="a">' + esc(displayArtist(r)) + '</div><div class="t">' + esc(displayTitle(r)) + "</div></span>" +
       '<span class="y">' + esc(r.year || "") + "</span></button></li>").join("") + "</ul></details>").join("");
   hydratePhotos($("list"));
   $("jump").innerHTML = '<option value="">Choose a record…</option>' + groups.map((g) =>
@@ -780,7 +805,7 @@ function renderSheet() {
 const INSPECT = ["Front", "Record", "Back"];
 function inspectStage(r) {
   const st = ui.inspect || 0;
-  return '<div class="inspect" data-state="' + st + '">' +
+  return '<div class="inspect" style="' + sizeVars(r) + '" data-state="' + st + '">' +
     '<button class="insp-stage" type="button" data-cycle aria-label="Showing ' + INSPECT[st].toLowerCase() + '. Tap for the next view.">' +
     disc(r, "insp-disc") +
     '<span class="insp-sleeve"><span class="insp-face front">' + art(r) + '</span><span class="insp-face back">' + art(r, "back") + "</span></span></button>" +

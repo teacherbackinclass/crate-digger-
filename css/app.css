@@ -468,7 +468,7 @@ details.group > summary .count { margin-left: auto; }
 }
 .rows button:hover, .rows button:focus-visible { background: var(--surface-2); }
 .rows button:focus-visible { outline: 3px solid var(--mustard); }
-.rows .art { width: 48px; height: 48px; border-radius: 6px; }
+.rows .art { width: calc(48px * var(--k, 1)); height: calc(48px * var(--k, 1)); border-radius: calc(6px * var(--k, 1)); justify-self: center; }
 .rows .badge, .picks .badge, .result .badge { display: none; }
 .rows .meta { min-width: 0; }
 .rows .a { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -558,24 +558,25 @@ details.group > summary .count { margin-left: auto; }
 .shelf-stage.light[data-layout="rack"]::after { background: linear-gradient(to bottom, #E8B87A, #C98F4E); }
 .shelf-world { position: absolute; inset: 0; transform-style: preserve-3d; }
 .rk {
-  position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size);
-  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); transform-style: preserve-3d;
+  position: absolute; left: 50%; top: 50%; width: calc(var(--size) * var(--k, 1)); height: calc(var(--size) * var(--k, 1));
+  margin: calc(var(--size) * var(--k, 1) / -2) 0 0 calc(var(--size) * var(--k, 1) / -2); transform-style: preserve-3d;
+  --th: calc(var(--thick) * var(--tk, 1)); /* spine thickness: gatefolds and box sets are fatter */
 }
 .rk-box { position: absolute; inset: 0; transform-style: preserve-3d; }
-.rk-front { position: absolute; inset: 0; transform: translateZ(calc(var(--thick) / 2)); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.rk-front { position: absolute; inset: 0; transform: translateZ(calc(var(--th) / 2)); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .rk-front .art { height: 100%; border-radius: 3px; border-width: 2px; }
 .rk-front::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; border-radius: 3px; }
 .rk.on .rk-front .art { border-color: var(--mustard); box-shadow: 0 0 0 3px var(--mustard); }
 .rk .badge { display: none; }
 .rk.on .badge { display: inline-block; }
 .rk-spine, .rk-edge { position: absolute; background: var(--sp, var(--tangerine)); border: 2px solid var(--line); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.rk-spine { top: 0; width: var(--thick); height: 100%; display: grid; place-items: center; overflow: hidden; }
-.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--thick) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
-.rk-l { left: calc(var(--thick) / -2); transform: rotateY(-90deg); }
-.rk-r { left: calc(100% - var(--thick) / 2); transform: rotateY(90deg); }
-.rk-edge { left: 0; width: 100%; height: var(--thick); }
-.rk-t { top: calc(var(--thick) / -2); transform: rotateX(90deg); }
-.rk-b { top: calc(100% - var(--thick) / 2); transform: rotateX(-90deg); }
+.rk-spine { top: 0; width: var(--th); height: 100%; display: grid; place-items: center; overflow: hidden; }
+.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--th) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
+.rk-l { left: calc(var(--th) / -2); transform: rotateY(-90deg); }
+.rk-r { left: calc(100% - var(--th) / 2); transform: rotateY(90deg); }
+.rk-edge { left: 0; width: 100%; height: var(--th); }
+.rk-t { top: calc(var(--th) / -2); transform: rotateX(90deg); }
+.rk-b { top: calc(100% - var(--th) / 2); transform: rotateX(-90deg); }
 .shelf-stage[data-layout="rack"] .rk-edge, .shelf-stage[data-layout="stack"] .rk-spine { display: none; }
 @media (prefers-reduced-motion: reduce) { .rk { transition: none; } }
 
@@ -604,7 +605,7 @@ details.group > summary .count { margin-left: auto; }
 
 /* ---------- Inspection stage (record details) ---------- */
 .inspect { display: grid; justify-items: center; gap: 12px; }
-.insp-stage { all: unset; cursor: pointer; position: relative; display: block; width: min(64vw, 300px); aspect-ratio: 1; perspective: 1000px; transition: transform .45s cubic-bezier(.3,1.2,.5,1); }
+.insp-stage { all: unset; cursor: pointer; position: relative; display: block; width: calc(min(64vw, 300px) * var(--k, 1)); aspect-ratio: 1; perspective: 1000px; transition: transform .45s cubic-bezier(.3,1.2,.5,1); }
 .insp-stage:focus-visible { outline: 4px solid var(--mustard); outline-offset: 6px; border-radius: 10px; }
 .insp-sleeve { position: absolute; inset: 0; z-index: 2; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,1.2,.5,1); }
 .insp-face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
@@ -627,7 +628,7 @@ details.group > summary .count { margin-left: auto; }
 .trk .p, .trk .d { font-family: var(--font-mono); color: var(--muted); font-size: .8rem; align-self: center; }
 @media (max-width: 600px) {
   .shelf-stage[data-layout="rack"] { height: 330px; }
-  .insp-stage { width: min(56vw, 300px); }
+  .insp-stage { width: calc(min(56vw, 300px) * var(--k, 1)); }
 }
 /* In the stack, the arrows point up and down */
 .carousel.vertical .car-arrow { left: calc(50% - 26px) !important; right: auto; transform: rotate(90deg); }
@@ -651,7 +652,7 @@ details.group > summary .count { margin-left: auto; }
 .shelf-focus { position: absolute; inset: 0; z-index: 2600; display: grid; place-items: center; pointer-events: none; }
 .shelf-focus > * { pointer-events: auto; }
 .shelf-focus .inspect { gap: 10px; }
-.shelf-focus .insp-stage { width: min(62vw, calc(var(--stage-h, 420px) - 110px), 320px); }
+.shelf-focus .insp-stage { width: calc(min(62vw, calc(var(--stage-h, 420px) - 110px), 320px) * var(--k, 1)); }
 .shelf-focus.pull .inspect { animation: pull .55s cubic-bezier(.2,1.15,.4,1); }
 @keyframes pull { from { transform: perspective(900px) translateY(24px) rotateY(-62deg) scale(.5); opacity: .3; } }
 .focus-close, .focus-nav {
@@ -674,3 +675,17 @@ details.group > summary .count { margin-left: auto; }
 .shelf-stage[data-layout="rack"] .rk.edge .rk-front { visibility: hidden; }
 .shelf-world { pointer-events: none; }
 .shelf-world .rk { pointer-events: auto; }
+
+/* ---------- True sizes: 12" LP = 1, 10", 7" and CD to scale (--k), set per record ---------- */
+/* Covers: every tile keeps a 12" slot; smaller sleeves sit at the bottom of it, to scale. */
+.flip { display: flex; align-items: flex-end; justify-content: center; aspect-ratio: 1; }
+.flip-in { width: calc(100% * var(--k, 1)); flex: none; }
+/* A 7" single has the big centre hole; a CD is silver with a clear hub. */
+.disc.d-seven { background:
+    radial-gradient(circle, transparent 0 10%, var(--line) 10.5% 11.5%, var(--c1, var(--tangerine)) 12% 22%, var(--line) 22.5% 23.5%, transparent 24%),
+    repeating-radial-gradient(circle, rgba(13,5,17,.28) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 30% 30%, rgba(255,241,214,.18), transparent 60%),
+    var(--vc, #120818); }
+.disc.d-cd { background:
+    radial-gradient(circle, transparent 0 6%, var(--line) 6.5% 8%, rgba(255,255,255,.55) 8.5% 15%, var(--line) 15.5% 16.5%, transparent 17%),
+    conic-gradient(from 20deg, #d9d6e0, #f7f3ff, #bfc8d8, #f3e6ff, #c9d6cf, #fff6dc, #d9d6e0); }

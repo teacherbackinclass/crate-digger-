@@ -53,12 +53,16 @@ export function createShelf(stage, opts) {
          rhythm with clear gaps, and records further out drift back and flatten a little. */
       const P = rackPitch();
       const e = k * k * (3 - 2 * k); /* smoothstep 0..1 across the first record */
-      const X = d * P + s.anchor;
-      const Z = -Math.min(rest, 8) * S * 0.07;
-      /* Every cover should *look* equally steep. Records off to the side are seen at an angle, so
-         turn them further by that viewing angle; otherwise the outer covers open up and fill the gaps. */
+      /* The row follows a gentle arc: the middle spine sits closest to you and the ends curve
+         away, turning a little more toward you so you see more of their covers. */
+      const R = S * 4.2, phi = (ad * P) / R;
+      const X = sg * R * Math.sin(phi) + s.anchor;
+      const Z = -R * (1 - Math.cos(phi));
+      /* Every cover should *look* equally steep near the middle. Records off to the side are seen at an
+         angle, so they turn further by that viewing angle; further out they open up a touch along the arc. */
       const view = Math.atan((ad * P) / (S * 2.3)) * 180 / Math.PI;
-      const th = (90 - e * (90 - (73 + view))) * Math.PI / 180;
+      const open = Math.min(rest, 5) * 1.5 + phi * 180 / Math.PI * 0.35;
+      const th = (90 - e * (90 - (73 + view - open))) * Math.PI / 180;
       /* Smaller sleeves (10", 7", CD) stand on the same shelf: same baseline, scaled size. */
       const half = S * kk / 2, c = Math.cos(th), sn = Math.sin(th);
       const Y = (1 - kk) * S / 2;
@@ -270,6 +274,7 @@ export function createShelf(stage, opts) {
       const el = s.pool.get(i);
       if (el) { el.innerHTML = opts.renderItem(i); sizeNode(el, i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
     },
+    redraw() { if (s.n) draw(); },
     goTo, step(n) { goTo(s.target + n); },
     /* While a record is pulled out, the shelf behind it ignores input. */
     pause(on) { s.paused = !!on; },

@@ -571,7 +571,7 @@ details.group > summary .count { margin-left: auto; }
 .rk.on .badge { display: inline-block; }
 .rk-spine, .rk-edge { position: absolute; background: var(--sp, var(--tangerine)); border: 2px solid var(--line); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .rk-spine { top: 0; width: var(--th); height: 100%; display: grid; place-items: center; overflow: hidden; }
-.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--th) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
+.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--thick) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
 .rk-l { left: calc(var(--th) / -2); transform: rotateY(-90deg); }
 .rk-r { left: calc(100% - var(--th) / 2); transform: rotateY(90deg); }
 .rk-edge { left: 0; width: 100%; height: var(--th); }

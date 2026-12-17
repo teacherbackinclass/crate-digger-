@@ -3,7 +3,7 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 
-const VERSION = "2.6.0";
+const VERSION = "2.7.0";
 
 /* =================== State =================== */
 let records = [];
@@ -103,7 +103,7 @@ function disc(r, cls = "") {
   return '<span class="disc d-' + kind + (cls ? " " + cls : "") + '" style="--vc:' + (r.vinylColor || "#120818") + ";--c1:" + hue(r.artist + r.title) + '" aria-hidden="true"></span>';
 }
 /* Real sleeve sizes, relative to a 12" LP jacket (12.375 in square), read from the Discogs format text.
-   k scales the sleeve; t scales the spine (gatefolds and multi-disc sets are thicker). */
+   k scales the sleeve; t (the spine) is kept the same for every record so the shelf reads evenly. */
 const SLEEVES = {
   lp: { k: 1, t: 1, label: '12"' },
   ten: { k: 10.227 / 12.375, t: 0.9, label: '10"' },
@@ -111,6 +111,12 @@ const SLEEVES = {
   cd: { k: 4.75 / 12.375, t: 1.1, label: "CD" }
 };
 function sizeOf(r) {
+  /* A size you picked on the record always wins over Discogs. */
+  if (r.size && SLEEVES[r.size]) { const b = SLEEVES[r.size]; return { kind: r.size, k: b.k, t: 1, label: b.label }; }
+  return detectSize(r);
+}
+/* From the Discogs format text; anything unclear or mixed counts as a 12" LP. */
+function detectSize(r) {
   const f = " " + String(r.format || "").toLowerCase().replace(/[″”“]|''/g, '"') + " ";
   const vinyl = /vinyl|\blp\b|acetate|lathe|flexi/.test(f);
   let kind = "lp";
@@ -118,10 +124,9 @@ function sizeOf(r) {
   else if (/[^\d]10"|\b10 ?-?inch/.test(f)) kind = "ten";
   else if (/[^\d]12"|\blp\b/.test(f)) kind = "lp";
   else if (!vinyl && /\b(cd|cdr|sacd|hdcd|minimax)\b/.test(f)) kind = "cd";
-  const qty = Math.max(1, ...[...f.matchAll(/(\d+)\s*[×x]\s/g)].map((m) => Number(m[1]) || 1));
   const base = SLEEVES[kind];
-  const t = base.t * (/gatefold/.test(f) ? 1.6 : 1) * (1 + Math.min(qty - 1, 3) * 0.45);
-  return { kind, k: base.k, t, label: base.label };
+  /* Spines stay one even width: on a real shelf a gatefold or double LP is barely thicker. */
+  return { kind, k: base.k, t: 1, label: base.label };
 }
 function sizeVars(r) { const z = sizeOf(r); return "--k:" + z.k.toFixed(3) + ";--tk:" + z.t.toFixed(2); }
 
@@ -593,8 +598,9 @@ function renderShelf(list) {
   const layout = settings.mode;
   if (sameList && shelfStage.dataset.layout === layout) {
     if (shelfStage.classList.contains("dragging")) return;
-    if (ui.focusId) { renderFocusDetails(); return; }
     for (let i = 0; i < list.length; i++) shelf.refresh(i);
+    shelf.redraw(); /* a changed size moves the record, not just its picture */
+    if (ui.focusId) { renderFocusDetails(); return; }
     renderCarInfo(list[shelf.index], shelf.index);
     renderShelfPanel(list);
     return;
@@ -789,6 +795,10 @@ function renderSheet() {
     "<h3>Your copy</h3>" +
     '<div class="two"><label class="field">My shelf<input class="input" list="shelf-list" data-edit="shelf" placeholder="e.g. Living room, Sell" value="' + esc(r.shelf) + '"></label>' +
     '<label class="field">Copies<input class="input" type="number" min="1" max="99" data-edit="qty" value="' + r.qty + '"></label></div>' +
+    '<label class="field">Size<select class="input" data-edit="size">' +
+      '<option value="">Auto (' + esc(detectSize(r).label) + ' from Discogs)</option>' +
+      Object.entries(SLEEVES).map(([key, z]) => '<option value="' + key + '"' + (r.size === key ? " selected" : "") + ">" + esc(z.label === "CD" ? "CD" : z.label + " vinyl") + "</option>").join("") +
+    "</select></label>" +
     '<label class="field">Notes<textarea class="input" data-edit="notes" placeholder="Condition, where you found it, price…">' + esc(r.notes) + "</textarea></label>" +
     "<h3>Your photos</h3><div class=\"covers2\">" + slot(r, "front") + slot(r, "back") + "</div>" +
     (r.candidates && r.candidates.length > 1 ?

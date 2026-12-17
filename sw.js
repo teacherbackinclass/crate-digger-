@@ -1,6 +1,6 @@
 /* Offline support. The app itself is cached so it opens with no signal.
    Bump VERSION whenever app files change so phones pick up the update. */
-const VERSION = "crate-digger-v2.2.0";
+const VERSION = "crate-digger-v2.3.0";
 const SHELL = [
   "./", "index.html", "css/app.css", "js/app.js", "js/db.js", "js/discogs.js", "js/scanner.js", "js/shelf.js",
   "vendor/barcode-detector-ponyfill.js", "vendor/zxing_reader.wasm", "manifest.webmanifest",

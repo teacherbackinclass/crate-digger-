@@ -79,6 +79,10 @@ const COLORS = [
   [/teal|turquoise|aqua|cyan/, "#1FB5A8"], [/blue|navy|cobalt/, "#2F5DD9"], [/purple|violet|lilac|lavender|grape/, "#7A3FD1"],
   [/pink|magenta|rose/, "#F0447F"], [/silver|grey|gray|smoke/, "#9A94A3"], [/brown|coke|bottle|tan|beer/, "#7A4A28"]
 ];
+/* The pressing's own words for its colour, e.g. "Red Translucent". */
+export function vinylText(formats) {
+  return (formats || []).filter((f) => !f.name || f.name === "Vinyl").map((f) => f.text || "").filter(Boolean).join(", ");
+}
 export function vinylColor(formats) {
   const text = (formats || []).filter((f) => !f.name || f.name === "Vinyl").map((f) => [f.text, ...(f.descriptions || [])].join(" ")).join(" ").toLowerCase();
   if (!text.trim()) return "";
@@ -134,6 +138,7 @@ export function fromRelease(r) {
     back: back ? back.uri : "",
     images: images.map((i) => i.uri).filter(Boolean).slice(0, 8),
     vinylColor: vinylColor(r.formats),
+    vinylText: vinylText(r.formats),
     tracklist: (r.tracklist || []).filter((t) => t.type_ !== "heading").map((t) => ({ pos: t.position || "", title: t.title || "", dur: t.duration || "" })),
     url: r.uri || "https://www.discogs.com/release/" + r.id,
     detailed: true
@@ -193,6 +198,7 @@ export function fromCollection(row) {
     cover: b.cover_image && !/spacer\.gif/.test(b.cover_image) ? b.cover_image : "",
     thumb: b.thumb || "",
     vinylColor: vinylColor(b.formats),
+    vinylText: vinylText(b.formats),
     url: "https://www.discogs.com/release/" + (b.id || row.id),
     addedAt: row.date_added || ""
   };

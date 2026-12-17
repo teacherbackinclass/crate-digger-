@@ -415,23 +415,8 @@ details.drawer > summary { color: var(--cream); }
 .attention { justify-self: start; border: 3px solid var(--line); background: var(--magenta); color: var(--ink); font-weight: 800; padding: 8px 14px; border-radius: 12px; box-shadow: 3px 3px 0 var(--line); }
 .attention[aria-pressed="true"] { background: var(--cream); }
 
-/* Flip (carousel) */
+/* Shelf arrows and scrubber */
 .carousel { position: relative; }
-.car-track {
-  list-style: none; margin: 0; display: flex; gap: 0; overflow-x: auto; overflow-y: hidden;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  padding: 18px calc(50% - var(--slide) / 2) 26px; --slide: min(58vw, 360px);
-  perspective: 1200px; outline-offset: -4px; border-radius: 16px; cursor: grab; overscroll-behavior-x: contain;
-}
-.car-track::-webkit-scrollbar { display: none; }
-.car-track.dragging { cursor: grabbing; scroll-snap-type: none; }
-.car-track.dragging * { pointer-events: none; }
-.slide {
-  flex: 0 0 var(--slide); scroll-snap-align: center; position: relative; margin-right: calc(var(--slide) * -0.8); transform-style: preserve-3d;
-}
-.slide .art { border-width: 3px; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
-.slide .glabel { position: absolute; top: -16px; left: 10px; z-index: 3; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mustard); white-space: nowrap; }
-.slide.current .art { border-color: var(--mustard); }
 .car-arrow {
   position: absolute; top: calc(50% - 30px); z-index: 4; width: 52px; height: 52px; border-radius: 50%;
   border: 3px solid var(--line); background: var(--cream); color: var(--ink); font-size: 2rem; line-height: 1; font-weight: 800;
@@ -526,16 +511,6 @@ details.group > summary .count { margin-left: auto; }
 /* ---------- Shelf (Flip view) ----------
    Packed like a real shelf: the middle record faces you with its disc sliding out,
    the rest turn edge-on. Spacing is set in JS from the slide width. */
-.car-track { perspective: 900px; padding-top: 30px; padding-bottom: 40px; }
-.slide .art { position: relative; z-index: 2; border-radius: 6px; }
-.slide .art::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; }
-.slide .glabel { display: none; }
-.carousel::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 14px; height: 16px; z-index: 0; pointer-events: none;
-  background: linear-gradient(to bottom, var(--surface-2), var(--surface)); border: 3px solid var(--line); border-radius: 6px;
-  box-shadow: 0 6px 0 var(--line);
-}
-.car-track { position: relative; z-index: 1; }
 .disc {
   position: absolute; z-index: 1; top: 3%; bottom: 3%; left: 3%; right: 3%; border-radius: 50%; border: 3px solid var(--line);
   background:
@@ -545,16 +520,10 @@ details.group > summary .count { margin-left: auto; }
     var(--vc, #120818);
   transition: transform .4s cubic-bezier(.3,1.3,.5,1); transform: translateX(0);
 }
-.slide .disc { opacity: 0; }
-.slide.current .disc { opacity: 1; transform: translateX(36%); }
 .car-info .eyebrow { margin-bottom: 2px; }
 
 /* Record details hero: big sleeve with the disc out, like holding the record */
 .sheet-top .eyebrow { font-size: .8rem; }
-.hero { display: grid; justify-items: center; padding: 6px 0 4px; }
-.hero-rec { position: relative; width: min(62%, 300px); margin-right: 18%; }
-.hero-rec .art { position: relative; z-index: 2; border-width: 3px; box-shadow: 6px 6px 0 var(--line); }
-.hero-rec .disc.out { transform: translateX(30%); animation: slideout .6s cubic-bezier(.3,1.3,.5,1); }
 @keyframes slideout { from { transform: translateX(0); } }
 .hero-text { display: grid; gap: 4px; }
 .hero-text h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; overflow-wrap: anywhere; }
@@ -562,11 +531,105 @@ details.group > summary .count { margin-left: auto; }
 .tags.pills { justify-content: flex-start; margin-top: 6px; }
 .tags.pills .tag { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; background: transparent; border-color: var(--cream); }
 .tags.pills .tag.hot { border-color: var(--tangerine); color: var(--tangerine); }
-.slide:last-child { margin-right: 0; }
-.slide .sl { display: block; position: relative; transform: translateX(var(--tx, 0)) rotateY(var(--ry, 0deg)) scale(var(--sc, 1)); transform-style: preserve-3d; will-change: transform; }
 .car-info .tag { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; background: transparent; border-color: var(--cream); }
 .car-info .tag:first-child { border-color: var(--tangerine); color: var(--tangerine); }
 .car-info .t { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; order: -1; }
 .car-info .eyebrow { order: -2; }
 .car-info .a { font-size: 1.05rem; color: var(--muted); }
 .sheet .covers2 { max-width: 420px; }
+
+/* ---------- 3D shelf (Rack and Stack) ---------- */
+.shelf-stage {
+  position: relative; overflow: hidden; border: 3px solid var(--line); border-radius: var(--r);
+  box-shadow: 6px 6px 0 var(--teal); perspective: 1100px; outline-offset: 4px;
+  height: clamp(300px, 56vh, 460px); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+  --size: 260px; --thick: max(12px, calc(var(--size) * .055));
+}
+.shelf-stage[data-layout="stack"] { height: clamp(460px, 74vh, 720px); touch-action: pan-x; }
+.shelf-stage.dragging { cursor: grabbing; }
+.shelf-stage.dark { background: radial-gradient(ellipse at 50% 38%, #4a2560 0%, #24102F 45%, var(--line) 100%); }
+.shelf-stage.light { background: radial-gradient(ellipse at 50% 35%, #FFF8EA 0%, var(--cream) 45%, #E3CDB8 100%); box-shadow: 6px 6px 0 var(--mustard); }
+/* the ledge the rack stands on */
+.shelf-stage[data-layout="rack"]::after {
+  content: ""; position: absolute; left: -3px; right: -3px; top: calc(50% + var(--size) / 2 + 2px); height: 14px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--surface-2), var(--surface)); border-top: 3px solid var(--line); border-bottom: 3px solid var(--line);
+  box-shadow: 0 8px 18px rgba(0,0,0,.35);
+}
+.shelf-stage.light[data-layout="rack"]::after { background: linear-gradient(to bottom, #E8B87A, #C98F4E); }
+.shelf-world { position: absolute; inset: 0; transform-style: preserve-3d; }
+.rk {
+  position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); transform-style: preserve-3d;
+}
+.rk-box { position: absolute; inset: 0; transform-style: preserve-3d; }
+.rk-front { position: absolute; inset: 0; transform: translateZ(calc(var(--thick) / 2)); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.rk-front .art { height: 100%; border-radius: 3px; border-width: 2px; }
+.rk-front::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; border-radius: 3px; }
+.rk.on .rk-front .art { border-color: var(--mustard); box-shadow: 0 0 0 3px var(--mustard); }
+.rk .badge { display: none; }
+.rk.on .badge { display: inline-block; }
+.rk-spine, .rk-edge { position: absolute; background: var(--sp, var(--tangerine)); border: 2px solid var(--line); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.rk-spine { top: 0; width: var(--thick); height: 100%; display: grid; place-items: center; overflow: hidden; }
+.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--thick) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
+.rk-l { left: calc(var(--thick) / -2); transform: rotateY(-90deg); }
+.rk-r { left: calc(100% - var(--thick) / 2); transform: rotateY(90deg); }
+.rk-edge { left: 0; width: 100%; height: var(--thick); }
+.rk-t { top: calc(var(--thick) / -2); transform: rotateX(90deg); }
+.rk-b { top: calc(100% - var(--thick) / 2); transform: rotateX(-90deg); }
+.shelf-stage[data-layout="rack"] .rk-edge, .shelf-stage[data-layout="stack"] .rk-spine { display: none; }
+@media (prefers-reduced-motion: reduce) { .rk { transition: none; } }
+
+/* frosted panel (wide screens) */
+.shelf-panel {
+  position: absolute; z-index: 2000; left: 12px; top: 12px; bottom: 12px; width: 180px; display: none;
+  flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; border: 2px solid rgba(255,241,214,.25);
+  background: rgba(30,14,38,.45); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  color: var(--cream); cursor: default;
+}
+.shelf-stage.light .shelf-panel { background: rgba(255,241,214,.55); color: var(--ink); border-color: rgba(30,14,38,.2); }
+@media (min-width: 760px) { .shelf-panel { display: flex; } }
+.sp-count b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 2.6rem; line-height: 1; color: var(--mustard); text-shadow: 3px 3px 0 var(--line); }
+.sp-count span { font-weight: 800; font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; }
+.sp-list { display: grid; gap: 4px; overflow-y: auto; min-height: 0; }
+.sp-list button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 10px; font-weight: 700; font-size: .9rem; display: flex; justify-content: space-between; gap: 8px; }
+.sp-list button i { font-style: normal; font-family: var(--font-mono); font-size: .78rem; opacity: .75; }
+.sp-list button:hover, .sp-list button:focus-visible { background: rgba(255,241,214,.15); }
+.sp-list button[aria-pressed="true"] { background: var(--mustard); color: var(--ink); }
+.lights { position: absolute; z-index: 2000; right: 12px; top: 12px; }
+.shelf-stage.light .lights { background: var(--ink); color: var(--cream); }
+.car-arrow { top: calc(50% - 26px); z-index: 2100; }
+.car-arrow.prev { left: 8px; } .car-arrow.next { right: 8px; }
+@media (min-width: 760px) { .car-arrow.prev { left: 204px; } }
+.scrubber { margin-top: 8px; }
+
+/* ---------- Inspection stage (record details) ---------- */
+.inspect { display: grid; justify-items: center; gap: 12px; }
+.insp-stage { all: unset; cursor: pointer; position: relative; display: block; width: min(64vw, 300px); aspect-ratio: 1; perspective: 1000px; transition: transform .45s cubic-bezier(.3,1.2,.5,1); }
+.insp-stage:focus-visible { outline: 4px solid var(--mustard); outline-offset: 6px; border-radius: 10px; }
+.insp-sleeve { position: absolute; inset: 0; z-index: 2; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,1.2,.5,1); }
+.insp-face { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.insp-face .art { height: 100%; border-width: 3px; box-shadow: 6px 6px 0 var(--line); }
+.insp-face.back { transform: rotateY(180deg); }
+.insp-disc { z-index: 1; transition: transform .55s cubic-bezier(.3,1.3,.5,1); }
+.inspect[data-state="1"] .insp-stage { transform: translateX(-17%); }
+.inspect[data-state="1"] .insp-disc { transform: translateX(48%) rotate(40deg); }
+.inspect[data-state="2"] .insp-sleeve { transform: rotateY(180deg); }
+.insp-steps { display: flex; gap: 8px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); background: var(--vc); vertical-align: -2px; margin-right: 6px; }
+.tl-head { display: flex; align-items: baseline; justify-content: space-between; }
+.side { font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mustard); margin-top: 6px; }
+.tracks li { display: block; }
+.trk { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 3.2ch 1fr auto; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+.trk:hover, .trk:focus-visible { background: var(--surface); }
+.trk:focus-visible { outline: 3px solid var(--mustard); }
+.trk.on { background: var(--mustard); color: var(--ink); }
+.trk.on .p, .trk.on .d { color: var(--ink); }
+.trk .p, .trk .d { font-family: var(--font-mono); color: var(--muted); font-size: .8rem; align-self: center; }
+@media (max-width: 600px) {
+  .shelf-stage[data-layout="rack"] { height: 330px; }
+  .insp-stage { width: min(56vw, 300px); }
+}
+/* In the stack, the arrows point up and down */
+.carousel.vertical .car-arrow { left: calc(50% - 26px) !important; right: auto; transform: rotate(90deg); }
+.carousel.vertical .car-arrow.prev { top: 10px; }
+.carousel.vertical .car-arrow.next { top: auto; bottom: 10px; }

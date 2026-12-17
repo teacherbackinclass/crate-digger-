@@ -669,7 +669,7 @@ details.group > summary .count { margin-left: auto; }
 }
 .shelf-details .hero-text h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; }
 @media (prefers-reduced-motion: reduce) { .shelf-focus.pull .inspect, .shelf-frost, .shelf-details { animation: none; } }
-.shelf-stage img { -webkit-user-drag: none; user-select: none; }
+.shelf-stage img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 /* Rack v3: the middle record is side-on, so only its spine shows. */
 .shelf-stage[data-layout="rack"] .rk.edge .rk-front { visibility: hidden; }
 .shelf-world { pointer-events: none; }

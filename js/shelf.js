@@ -3,13 +3,13 @@
    - Dragging, momentum and snapping are done here instead of with native scrolling,
      and each frame only writes one transform per record.
    Two layouts share the engine:
-     "rack":  records stand side by side, turned so you see the spine and a sliver of the cover.
+     "rack":  records stand side by side, all turned the same way, so you see spines and a sliver of each cover.
      "stack": sleeves are layered vertically, receding above and below a hero cover. */
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createShelf(stage, opts) {
-  const s = {
+  const s = { anchor: 0,
     layout: "rack", n: 0, pos: 0, target: 0, vel: 0, raf: 0,
     pool: new Map(), free: [], size: 280, drag: null, lastT: 0, current: -1, suppressClick: false
   };
@@ -19,9 +19,19 @@ export function createShelf(stage, opts) {
 
   function measure() {
     const r = stage.getBoundingClientRect();
-    if (s.layout === "rack") s.size = clamp(Math.min(r.width * 0.52, r.height * 0.78), 150, 320);
+    if (s.layout === "rack") s.size = clamp(Math.min(r.width * 0.42, r.height * 0.62), 130, 280);
     else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300);
     stage.style.setProperty("--size", s.size + "px");
+    stage.style.setProperty("--stage-h", r.height + "px");
+    /* The rack reads from the left: the current record sits just right of the frosted panel
+       (or the stage edge on a phone), so the row fills the stage instead of starting mid-way. */
+    s.anchor = 0;
+    if (s.layout === "rack") {
+      const panel = stage.querySelector(".shelf-panel");
+      const pr = panel && panel.offsetParent ? panel.getBoundingClientRect() : null;
+      const left = pr && pr.width ? pr.right - r.left + 14 : 18;
+      s.anchor = Math.min(0, -r.width / 2 + left + s.size * 0.32);
+    }
   }
 
   /* How far a record sits from the middle and how it's turned, for a distance d (in records). */
@@ -29,11 +39,12 @@ export function createShelf(stage, opts) {
     const ad = Math.abs(d), sg = Math.sign(d), k = Math.min(ad, 1), rest = Math.max(ad - 1, 0);
     const S = s.size;
     if (s.layout === "rack") {
-      const pitch = Math.max(22, S * 0.11);
-      const x = sg * (k * (S * 0.62) + rest * pitch);
-      const ry = -sg * k * 74;
-      const z = -k * S * 0.35 - rest * 2;
-      return { t: "translate3d(" + x.toFixed(1) + "px,0," + z.toFixed(1) + "px) rotateY(" + ry.toFixed(1) + "deg)", shade: Math.min(0.15 * k + rest * 0.04, 0.6) };
+      /* Every record turned the same way, packed tight like a real shelf: you see the spine
+         and a narrow sliver of the cover. The ones near the middle lean a touch closer. */
+      const x = d * rackPitch() + s.anchor;
+      const z = -Math.min(ad, 12) * 3;
+      const ry = -66 + clamp(d, -6, 6) * 0.5;
+      return { t: "translate3d(" + x.toFixed(1) + "px,0," + z.toFixed(1) + "px) rotateY(" + ry.toFixed(1) + "deg)", shade: Math.min(ad * 0.025, 0.35) };
     }
     const pitch = Math.max(16, S * 0.085);
     const y = sg * (k * (S * 0.62) + rest * pitch);
@@ -43,11 +54,17 @@ export function createShelf(stage, opts) {
     return { t: "translate3d(0," + y.toFixed(1) + "px," + z.toFixed(1) + "px) rotateX(" + rx.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")", shade: Math.min(0.12 * k + rest * 0.05, 0.65) };
   }
 
+  function rackPitch() { return Math.max(18, s.size * 0.2); }
+
   function range() {
     const r = stage.getBoundingClientRect();
-    const half = (s.layout === "rack" ? r.width : r.height) / 2;
-    const pitch = s.layout === "rack" ? Math.max(22, s.size * 0.11) : Math.max(16, s.size * 0.085);
-    const R = clamp(Math.ceil((half - s.size * 0.62) / pitch) + 2, 3, 40);
+    if (s.layout === "rack") {
+      const half = r.width / 2, P = rackPitch();
+      const L = clamp(Math.ceil((half + s.anchor) / P) + 3, 3, 40), Rr = clamp(Math.ceil((half - s.anchor) / P) + 3, 3, 60);
+      return [Math.max(0, Math.floor(s.pos) - L), Math.min(s.n - 1, Math.ceil(s.pos) + Rr)];
+    }
+    const half = r.height / 2;
+    const R = clamp(Math.ceil((half - s.size * 0.62) / Math.max(16, s.size * 0.085)) + 2, 3, 40);
     return [Math.max(0, Math.floor(s.pos) - R), Math.min(s.n - 1, Math.ceil(s.pos) + R)];
   }
 
@@ -111,13 +128,17 @@ export function createShelf(stage, opts) {
 
   /* ---------- Input ---------- */
   const axis = () => (s.layout === "rack" ? "x" : "y");
-  const unit = () => (s.layout === "rack" ? Math.max(40, s.size * 0.22) : Math.max(34, s.size * 0.2));
+  /* In the rack a record follows your finger one to one. */
+  const unit = () => (s.layout === "rack" ? rackPitch() : Math.max(34, s.size * 0.2));
 
   stage.addEventListener("pointerdown", (e) => {
+    if (s.paused) return;
     if (e.button !== 0 || e.target.closest("button, a, input, .shelf-panel")) return;
     s.drag = { id: e.pointerId, start: axis() === "x" ? e.clientX : e.clientY, from: s.pos, moved: false, samples: [] };
     cancelAnimationFrame(s.raf); s.raf = 0;
   });
+  /* Stop the browser's native image drag from stealing the gesture. */
+  stage.addEventListener("dragstart", (e) => e.preventDefault());
   stage.addEventListener("pointermove", (e) => {
     const d = s.drag;
     if (!d || e.pointerId !== d.id) return;
@@ -155,6 +176,7 @@ export function createShelf(stage, opts) {
 
   let wheelAcc = 0, wheelT = 0;
   stage.addEventListener("wheel", (e) => {
+    if (s.paused) return;
     const dd = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (!dd) return;
     e.preventDefault();
@@ -171,15 +193,17 @@ export function createShelf(stage, opts) {
   }, { passive: false });
 
   stage.addEventListener("click", (e) => {
-    if (s.suppressClick) return;
+    if (s.suppressClick || s.paused) return;
     const it = e.target.closest(".rk");
     if (!it) return;
     const i = Number(it.dataset.i);
+    if (s.layout === "rack") { goTo(i); opts.onActivate && opts.onActivate(i); return; }
     if (i === s.current && Math.abs(s.pos - i) < 0.2) opts.onActivate && opts.onActivate(i);
     else goTo(i);
   });
 
   stage.addEventListener("keydown", (e) => {
+    if (s.paused) return;
     const fwd = s.layout === "rack" ? ["ArrowRight", "ArrowDown"] : ["ArrowDown", "ArrowRight"];
     const back = s.layout === "rack" ? ["ArrowLeft", "ArrowUp"] : ["ArrowUp", "ArrowLeft"];
     if (fwd.includes(e.key)) { e.preventDefault(); goTo(s.target + 1); }
@@ -210,6 +234,8 @@ export function createShelf(stage, opts) {
       if (el) { el.innerHTML = opts.renderItem(i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
     },
     goTo, step(n) { goTo(s.target + n); },
+    /* While a record is pulled out, the shelf behind it ignores input. */
+    pause(on) { s.paused = !!on; },
     get index() { return s.current; },
     get count() { return s.n; }
   };

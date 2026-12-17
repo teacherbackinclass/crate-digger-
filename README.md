@@ -27,11 +27,11 @@ Scan your vinyl, then flip through your collection like a crate. Works in any br
 
 ## Collection views
 
-- **Rack**: records stand side by side on a shelf, turned so you see each spine and a sliver of the cover. Swipe, drag with the mouse, use the wheel, the arrows or the left/right keys. **Lights on/off** switches between a dark and a light shelf. On wide screens a frosted panel shows the record count and filters by category.
+- **Rack**: records stand side by side on a shelf, all turned the same way so you see each spine and a narrow sliver of the cover, never the full front. Swipe, drag with the mouse, use the wheel, the arrows or the left/right keys. **Lights on/off** switches between a dark and a light shelf. On wide screens a frosted panel shows the record count and filters by category.
 - **Stack**: sleeves layered vertically, receding above and below a hero cover. Swipe or drag up and down, or use the up/down keys.
 - **Covers**: front covers in a grid; tap to flip to the back.
 - **List**: collapsible drop-down sections per category, plus a "Jump to a record" menu.
-- **Inspect** a record (tap the middle one, or press Enter): tap the sleeve to cycle front → record sliding out (in its real vinyl colour) → back, or jump with the Front / Record / Back buttons. Details and the track list, grouped by side with durations, sit underneath.
+- **Pull a record out**: tap any spine in the rack. Its full front cover comes forward and the rest of the shelf frosts over behind it. Tap the sleeve to cycle front → record sliding out (in its real vinyl colour) → back, or jump with the Front / Record / Back buttons. Details and the track list, grouped by side with durations, sit underneath. The ✕, Escape or a tap on the frost puts it back; ‹ › or the arrow keys move to the next record. In the stack, tap the middle record (or press Enter) to inspect it.
 - **Group by** genre, style, decade, artist A–Z or your own shelves.
 
 The shelf only draws the records near the screen and handles dragging and momentum itself, so it stays smooth with big collections.

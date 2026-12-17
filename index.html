@@ -199,12 +199,15 @@
         <div class="shelf-stage dark" id="shelf" tabindex="0" aria-roledescription="record shelf" aria-label="Your records. Arrow keys move through them, Enter inspects one.">
           <div class="shelf-panel" id="shelf-panel"></div>
           <button class="chip-btn lights" type="button" id="lights-btn" aria-pressed="false">Lights on</button>
+          <div class="shelf-frost" id="shelf-frost" hidden></div>
+          <div class="shelf-focus" id="shelf-focus" role="region" aria-label="Pulled-out record" hidden></div>
         </div>
         <button class="car-arrow prev" type="button" id="car-prev" aria-label="Previous record">‹</button>
         <button class="car-arrow next" type="button" id="car-next" aria-label="Next record">›</button>
       </div>
       <input type="range" class="scrubber" id="scrubber" min="0" max="0" value="0" aria-label="Jump through the crate">
       <div class="car-info" id="car-info" aria-live="polite"></div>
+      <section class="shelf-details" id="shelf-details" aria-label="Record details" hidden></section>
     </div>
 
     <!-- Covers -->

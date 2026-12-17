@@ -3,7 +3,7 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 
 /* =================== State =================== */
 let records = [];
@@ -482,10 +482,13 @@ const shelf = createShelf(shelfStage, {
   renderItem(i) {
     const r = shelfList[i];
     if (!r) return "";
-    const spine = '<span>' + esc(displayArtist(r)) + " · " + esc(displayTitle(r)) + "</span>";
+    const text = '<span>' + esc(displayArtist(r)) + " · " + esc(displayTitle(r)) + "</span>";
     const c = hue(r.artist + r.title);
+    /* The spine is a strip of the cover art when we have it, like a real sleeve's printed edge. */
+    const pic = r.cover && !r.photoFront ? ";background-image:linear-gradient(rgba(13,5,17,.5),rgba(13,5,17,.5)),url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
     return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
-      '<div class="rk-spine rk-l" style="--sp:' + c + '">' + spine + '</div><div class="rk-spine rk-r" style="--sp:' + c + '">' + spine + "</div>" +
+      '<div class="rk-spine rk-r' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
+      '<div class="rk-spine rk-l" style="--sp:' + c + '">' + text + "</div>" +
       '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
   },
   hydrate: (el) => hydratePhotos(el),
@@ -497,7 +500,67 @@ const shelf = createShelf(shelfStage, {
     $("car-next").disabled = i >= shelfList.length - 1;
     renderCarInfo(r, i);
   },
-  onActivate(i) { if (shelfList[i]) openSheet(shelfList[i].id); }
+  onActivate(i) { if (shelfList[i]) focusRecord(i); }
+});
+
+/* ---------- Pulling a record out of the shelf ---------- */
+const frost = $("shelf-frost"), focusBox = $("shelf-focus");
+function focusRecord(i) {
+  const r = shelfList[i]; if (!r) return;
+  const same = ui.focusId === r.id;
+  ui.focusId = r.id; ui.focusIndex = i;
+  if (!same) ui.inspect = 0;
+  shelf.pause(true);
+  shelfStage.classList.add("focused");
+  frost.hidden = false; focusBox.hidden = false;
+  focusBox.innerHTML =
+    '<button class="focus-close" type="button" data-unfocus aria-label="Back to the shelf">✕</button>' +
+    '<button class="focus-nav prev" type="button" data-fnav="-1" aria-label="Previous record"' + (i <= 0 ? " disabled" : "") + ">‹</button>" +
+    '<button class="focus-nav next" type="button" data-fnav="1" aria-label="Next record"' + (i >= shelfList.length - 1 ? " disabled" : "") + ">›</button>" +
+    inspectStage(r);
+  focusBox.classList.remove("pull"); void focusBox.offsetWidth; focusBox.classList.add("pull");
+  hydratePhotos(focusBox);
+  renderFocusDetails();
+  $("car-info").hidden = true;
+  if (r.discogsId && !r.detailed) fetchDetails(r, 0);
+  focusBox.querySelector(".insp-stage").focus({ preventScroll: true });
+  announce(displayArtist(r) + ", " + displayTitle(r) + ". Front cover.");
+}
+function unfocus() {
+  if (!ui.focusId) return;
+  ui.focusId = null;
+  shelf.pause(false);
+  shelfStage.classList.remove("focused");
+  frost.hidden = true; focusBox.hidden = true; focusBox.innerHTML = "";
+  $("shelf-details").hidden = true; $("car-info").hidden = false;
+  shelfStage.focus({ preventScroll: true });
+}
+function renderFocusDetails() {
+  const r = byId(ui.focusId);
+  const box = $("shelf-details");
+  if (!r) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = recordDetails(r) +
+    '<div class="row"><button class="btn small go" type="button" data-open="' + r.id + '">Your copy, notes &amp; photos</button>' +
+    (r.url ? '<a class="btn small" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on Discogs</a>' : "") + "</div>";
+}
+frost.addEventListener("click", unfocus);
+focusBox.addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.hasAttribute("data-unfocus")) { unfocus(); return; }
+  if (t.dataset.fnav) { const n = ui.focusIndex + Number(t.dataset.fnav); shelf.goTo(n); focusRecord(n); return; }
+  if (t.hasAttribute("data-cycle")) { setInspect(((ui.inspect || 0) + 1) % 3, focusBox); return; }
+  if (t.closest(".insp-steps")) { setInspect(Number(t.dataset.state), focusBox); }
+});
+focusBox.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); unfocus(); }
+  else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); if (ui.focusIndex < shelfList.length - 1) { shelf.goTo(ui.focusIndex + 1); focusRecord(ui.focusIndex + 1); } }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); if (ui.focusIndex > 0) { shelf.goTo(ui.focusIndex - 1); focusRecord(ui.focusIndex - 1); } }
+});
+$("shelf-details").addEventListener("click", (e) => {
+  const t = e.target.closest(".trk"); if (!t) return;
+  $("shelf-details").querySelectorAll(".trk.on").forEach((x) => { if (x !== t) x.classList.remove("on"); });
+  t.classList.toggle("on");
 });
 
 function renderShelf(list) {
@@ -505,11 +568,13 @@ function renderShelf(list) {
   const layout = settings.mode;
   if (sameList && shelfStage.dataset.layout === layout) {
     if (shelfStage.classList.contains("dragging")) return;
+    if (ui.focusId) { renderFocusDetails(); return; }
     for (let i = 0; i < list.length; i++) shelf.refresh(i);
     renderCarInfo(list[shelf.index], shelf.index);
     renderShelfPanel(list);
     return;
   }
+  unfocus();
   shelfList = list;
   const want = Math.max(0, list.findIndex((r) => r.id === ui.carId));
   shelfStage.classList.toggle("light", settings.lights === "light");
@@ -547,6 +612,10 @@ $("lights-btn").addEventListener("click", () => {
 function renderCarInfo(r, i) {
   const box = $("car-info");
   if (!r) { box.innerHTML = ""; return; }
+  if (settings.mode === "rack") {
+    box.innerHTML = '<span class="eyebrow">' + esc(groupOf(r)) + '</span><p class="hint">Tap any spine to pull the record out.</p><span class="sub">' + (i + 1) + " of " + shelfList.length + "</span>";
+    return;
+  }
   const tags = [r.year, ...(r.genres || []), ...(r.styles || []).slice(0, 2), r.shelf].filter(Boolean);
   box.innerHTML =
     '<span class="eyebrow">' + esc(groupOf(r)) + "</span>" +
@@ -642,6 +711,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (ui.view !== "collection" || (settings.mode !== "rack" && settings.mode !== "stack") || $("sheet").open) return;
   if (e.target.closest("input, select, textarea, [contenteditable], #shelf")) return;
+  if (ui.focusId) { if (e.key === "Escape") unfocus(); return; }
   const fwd = settings.mode === "rack" ? "ArrowRight" : "ArrowDown", back = settings.mode === "rack" ? "ArrowLeft" : "ArrowUp";
   if (e.key === fwd) { e.preventDefault(); shelf.step(1); }
   if (e.key === back) { e.preventDefault(); shelf.step(-1); }
@@ -717,13 +787,26 @@ function inspectStage(r) {
     '<div class="insp-steps" role="group" aria-label="View">' +
     INSPECT.map((n, i) => '<button type="button" class="chip-btn" data-state="' + i + '" aria-pressed="' + (i === st) + '">' + n + "</button>").join("") + "</div></div>";
 }
-function setInspect(st) {
+function setInspect(st, root) {
   ui.inspect = st;
-  const box = document.querySelector("#sheet-body .inspect");
+  const box = (root || $("sheet-body")).querySelector(".inspect");
   if (!box) return;
   box.dataset.state = String(st);
   box.querySelector(".insp-stage").setAttribute("aria-label", "Showing " + INSPECT[st].toLowerCase() + ". Tap for the next view.");
   box.querySelectorAll(".insp-steps button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.state) === st)));
+}
+
+/* Title, artist, tags, pressing facts and track list: shown under a pulled-out record. */
+function recordDetails(r) {
+  const fact = (k, v) => (v ? "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>" : "");
+  const tags = [r.year, ...(r.genres || []), ...(r.styles || [])].filter(Boolean);
+  return '<div class="hero-text"><h2>' + esc(displayTitle(r)) + '</h2><div class="hero-artist">' + esc(displayArtist(r)) + "</div>" +
+    (tags.length ? '<div class="tags pills">' + tags.map((t, i) => '<span class="tag' + (i === 0 && r.year ? " hot" : "") + '">' + esc(t) + "</span>").join("") + "</div>" : "") + "</div>" +
+    '<dl class="facts">' + fact("Released", r.year) + fact("Label", [r.label, r.catno].filter(Boolean).join(" · ")) + fact("Format", r.format) +
+    (r.vinylColor || r.vinylText ? '<dt>Vinyl</dt><dd><span class="swatch" style="--vc:' + (r.vinylColor || "#120818") + '"></span>' + esc(r.vinylText || "Coloured") + "</dd>" : '<dt>Vinyl</dt><dd>Colour not listed</dd>') +
+    fact("Country", r.country) + fact("Shelf", r.shelf) + fact("Copies", r.qty > 1 ? r.qty : "") + "</dl>" +
+    (r.notes ? '<p class="hint">' + esc(r.notes) + "</p>" : "") +
+    trackList(r);
 }
 
 /* Track list grouped by side (A1, A2… B1), with durations and a running total. */

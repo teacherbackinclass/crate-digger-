@@ -43,7 +43,7 @@ export function createShelf(stage, opts) {
   }
 
   /* How far a record sits from the middle and how it's turned, for a distance d (in records). */
-  function place(d) {
+  function place(d, kk = 1) {
     const ad = Math.abs(d), sg = Math.sign(d), k = Math.min(ad, 1), rest = Math.max(ad - 1, 0);
     const S = s.size;
     if (s.layout === "rack") {
@@ -59,14 +59,16 @@ export function createShelf(stage, opts) {
          turn them further by that viewing angle; otherwise the outer covers open up and fill the gaps. */
       const view = Math.atan((ad * P) / (S * 2.3)) * 180 / Math.PI;
       const th = (90 - e * (90 - (73 + view))) * Math.PI / 180;
-      const half = S / 2, c = Math.cos(th), sn = Math.sin(th);
+      /* Smaller sleeves (10", 7", CD) stand on the same shelf: same baseline, scaled size. */
+      const half = S * kk / 2, c = Math.cos(th), sn = Math.sin(th);
+      const Y = (1 - kk) * S / 2;
       /* Left side turns positive (left spine shows), right side negative (right spine shows);
          placed so the spine, not the box centre, lands on X. */
       const left = d < 0 || (d === 0 && s.pos > s.target);
       const cx = left ? X + half * c : X - half * c;
       const cz = Z - half * sn;
       const deg = (left ? 1 : -1) * th * 180 / Math.PI;
-      return { t: "translate3d(" + cx.toFixed(1) + "px,0," + cz.toFixed(1) + "px) rotateY(" + deg.toFixed(2) + "deg)", shade: Math.min(0.06 + rest * 0.05, 0.4) * k, edge: ad < 0.12 };
+      return { t: "translate3d(" + cx.toFixed(1) + "px," + Y.toFixed(1) + "px," + cz.toFixed(1) + "px) rotateY(" + deg.toFixed(2) + "deg)", shade: Math.min(0.06 + rest * 0.05, 0.4) * k, edge: ad < 0.12 };
     }
     const pitch = Math.max(16, S * 0.085);
     const y = sg * (k * (S * 0.62) + rest * pitch);
@@ -97,11 +99,20 @@ export function createShelf(stage, opts) {
     el.className = "rk";
     el.dataset.i = i;
     el.innerHTML = opts.renderItem(i);
+    sizeNode(el, i);
     if (!el.parentNode) world.appendChild(el);
     el.hidden = false;
     s.pool.set(i, el);
     if (opts.hydrate) opts.hydrate(el);
     return el;
+  }
+
+  /* Each record keeps its real proportions: k scales the sleeve, t the spine. */
+  function sizeNode(el, i) {
+    const z = opts.sizeOf ? opts.sizeOf(i) : { k: 1, t: 1 };
+    el._k = z.k;
+    el.style.setProperty("--k", z.k.toFixed(3));
+    el.style.setProperty("--tk", z.t.toFixed(2));
   }
 
   function draw() {
@@ -112,7 +123,7 @@ export function createShelf(stage, opts) {
     }
     for (let i = a; i <= b; i++) {
       const el = nodeFor(i);
-      const d = i - s.pos, p = place(d);
+      const d = i - s.pos, p = place(d, el._k || 1);
       el.style.transform = p.t;
       el.style.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
       el.style.setProperty("--shade", p.shade.toFixed(2));
@@ -257,7 +268,7 @@ export function createShelf(stage, opts) {
     /* Re-renders one record in place (after a cover loads or it's edited). */
     refresh(i) {
       const el = s.pool.get(i);
-      if (el) { el.innerHTML = opts.renderItem(i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
+      if (el) { el.innerHTML = opts.renderItem(i); sizeNode(el, i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
     },
     goTo, step(n) { goTo(s.target + n); },
     /* While a record is pulled out, the shelf behind it ignores input. */

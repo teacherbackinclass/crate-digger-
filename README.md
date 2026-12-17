@@ -31,6 +31,7 @@ Scan your vinyl, then flip through your collection like a crate. Works in any br
 - **Stack**: sleeves layered vertically, receding above and below a hero cover. Swipe or drag up and down, or use the up/down keys.
 - **Covers**: front covers in a grid; tap to flip to the back.
 - **List**: collapsible drop-down sections per category, plus a "Jump to a record" menu.
+- **True sizes**: every view shows each record to scale, read from its Discogs format: a 12" LP jacket is the full size, a 10" is about 83% of it, a 7" single about 57% and a CD about 38%. Gatefolds and multi-disc sets get thicker spines, 7" singles show the big centre hole and CDs a silver disc.
 - **Pull a record out**: tap any spine in the rack. Its full front cover comes forward and the rest of the shelf frosts over behind it. Tap the sleeve to cycle front → record sliding out (in its real vinyl colour) → back, or jump with the Front / Record / Back buttons. Details and the track list, grouped by side with durations, sit underneath. The ✕, Escape or a tap on the frost puts it back; ‹ › or the arrow keys move to the next record. In the stack, tap the middle record (or press Enter) to inspect it.
 - **Group by** genre, style, decade, artist A–Z or your own shelves.
 

@@ -66,12 +66,13 @@ export function createShelf(stage, opts) {
       /* Smaller sleeves (10", 7", CD) stand on the same shelf: same baseline, scaled size. */
       const half = S * kk / 2, c = Math.cos(th), sn = Math.sin(th);
       const Y = (1 - kk) * S / 2;
-      /* Left side turns positive (left spine shows), right side negative (right spine shows);
-         placed so the spine, not the box centre, lands on X. */
+      /* Every record faces the same way, like a real shelf: right of the middle a record turns -θ
+         and shows its front; left of it, it turns θ-180 and shows its back. Either way the same
+         (right-hand) spine is the edge nearest you. Placed so the spine, not the box centre, lands on X. */
       const left = d < 0 || (d === 0 && s.pos > s.target);
       const cx = left ? X + half * c : X - half * c;
       const cz = Z - half * sn;
-      const deg = (left ? 1 : -1) * th * 180 / Math.PI;
+      const deg = (left ? th * 180 / Math.PI - 180 : -th * 180 / Math.PI);
       return { t: "translate3d(" + cx.toFixed(1) + "px," + Y.toFixed(1) + "px," + cz.toFixed(1) + "px) rotateY(" + deg.toFixed(2) + "deg)", shade: Math.min(0.06 + rest * 0.05, 0.4) * k, edge: ad < 0.12 };
     }
     const pitch = Math.max(16, S * 0.085);

@@ -103,30 +103,31 @@ function disc(r, cls = "") {
   return '<span class="disc d-' + kind + (cls ? " " + cls : "") + '" style="--vc:' + (r.vinylColor || "#120818") + ";--c1:" + hue(r.artist + r.title) + '" aria-hidden="true"></span>';
 }
 /* Real sleeve sizes, relative to a 12" LP jacket (12.375 in square), read from the Discogs format text.
-   k scales the sleeve; t (the spine) is kept the same for every record so the shelf reads evenly. */
+   k scales the sleeve. (No CDs for now: anything that isn't clearly a 10" or 7" is a 12".) */
 const SLEEVES = {
-  lp: { k: 1, t: 1, label: '12"' },
-  ten: { k: 10.227 / 12.375, t: 0.9, label: '10"' },
-  seven: { k: 7.08 / 12.375, t: 0.75, label: '7"' },
-  cd: { k: 4.75 / 12.375, t: 1.1, label: "CD" }
+  lp: { k: 1, label: '12"' },
+  ten: { k: 10.227 / 12.375, label: '10"' },
+  seven: { k: 7.08 / 12.375, label: '7"' }
 };
+function formatText(r) { return " " + String(r.format || "").toLowerCase().replace(/[″”“]|''/g, '"') + " "; }
 function sizeOf(r) {
   /* A size you picked on the record always wins over Discogs. */
-  if (r.size && SLEEVES[r.size]) { const b = SLEEVES[r.size]; return { kind: r.size, k: b.k, t: 1, label: b.label }; }
-  return detectSize(r);
+  const kind = r.size && SLEEVES[r.size] ? r.size : detectSize(r).kind;
+  return { kind, k: SLEEVES[kind].k, t: spineOf(r), label: SLEEVES[kind].label };
 }
-/* From the Discogs format text; anything unclear or mixed counts as a 12" LP. */
+/* From the Discogs format text; anything unclear counts as a standard 12" LP. */
 function detectSize(r) {
-  const f = " " + String(r.format || "").toLowerCase().replace(/[″”“]|''/g, '"') + " ";
-  const vinyl = /vinyl|\blp\b|acetate|lathe|flexi/.test(f);
+  const f = formatText(r);
   let kind = "lp";
   if (/[^\d]7"|\b7 ?-?inch/.test(f)) kind = "seven";
   else if (/[^\d]10"|\b10 ?-?inch/.test(f)) kind = "ten";
-  else if (/[^\d]12"|\blp\b/.test(f)) kind = "lp";
-  else if (!vinyl && /\b(cd|cdr|sacd|hdcd|minimax)\b/.test(f)) kind = "cd";
-  const base = SLEEVES[kind];
-  /* Spines stay one even width: on a real shelf a gatefold or double LP is barely thicker. */
-  return { kind, k: base.k, t: 1, label: base.label };
+  return { kind, label: SLEEVES[kind].label };
+}
+/* Spine thickness: one standard width, a little thicker for a gatefold or a double. */
+function spineOf(r) {
+  const f = formatText(r);
+  const qty = Math.max(1, ...[...f.matchAll(/(\d+)\s*[×x]\s/g)].map((m) => Number(m[1]) || 1));
+  return (/gatefold/.test(f) || qty > 1) ? 1.3 : 1;
 }
 function sizeVars(r) { const z = sizeOf(r); return "--k:" + z.k.toFixed(3) + ";--tk:" + z.t.toFixed(2); }
 
@@ -515,7 +516,9 @@ const shelf = createShelf(shelfStage, {
     const c = hue(r.artist + r.title);
     /* The spine is a strip of the cover art when we have it, like a real sleeve's printed edge. */
     const pic = r.cover && !r.photoFront ? ";background-image:linear-gradient(rgba(13,5,17,.5),rgba(13,5,17,.5)),url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
+    /* Records all face the same way: right of the middle you see fronts, left of it you see backs. */
     return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
+      '<div class="rk-back">' + art(r, "back") + "</div>" +
       '<div class="rk-spine rk-r' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
       '<div class="rk-spine rk-l' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
       '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
@@ -797,7 +800,7 @@ function renderSheet() {
     '<label class="field">Copies<input class="input" type="number" min="1" max="99" data-edit="qty" value="' + r.qty + '"></label></div>' +
     '<label class="field">Size<select class="input" data-edit="size">' +
       '<option value="">Auto (' + esc(detectSize(r).label) + ' from Discogs)</option>' +
-      Object.entries(SLEEVES).map(([key, z]) => '<option value="' + key + '"' + (r.size === key ? " selected" : "") + ">" + esc(z.label === "CD" ? "CD" : z.label + " vinyl") + "</option>").join("") +
+      Object.entries(SLEEVES).map(([key, z]) => '<option value="' + key + '"' + (r.size === key ? " selected" : "") + ">" + esc(z.label + " vinyl") + "</option>").join("") +
     "</select></label>" +
     '<label class="field">Notes<textarea class="input" data-edit="notes" placeholder="Condition, where you found it, price…">' + esc(r.notes) + "</textarea></label>" +
     "<h3>Your photos</h3><div class=\"covers2\">" + slot(r, "front") + slot(r, "back") + "</div>" +

@@ -571,7 +571,7 @@ details.group > summary .count { margin-left: auto; }
 .rk.on .badge { display: inline-block; }
 .rk-spine, .rk-edge { position: absolute; background: var(--sp, var(--tangerine)); border: 2px solid var(--line); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .rk-spine { top: 0; width: var(--th); height: 100%; display: grid; place-items: center; overflow: hidden; }
-.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--th) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
+.rk-spine span { writing-mode: vertical-rl; font-weight: 800; font-size: clamp(8px, calc(var(--thick) * .62), 12px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 94%; letter-spacing: .02em; }
 .rk-l { left: calc(var(--th) / -2); transform: rotateY(-90deg); }
 .rk-r { left: calc(100% - var(--th) / 2); transform: rotateY(90deg); }
 .rk-edge { left: 0; width: 100%; height: var(--th); }
@@ -672,7 +672,7 @@ details.group > summary .count { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .shelf-focus.pull .inspect, .shelf-frost, .shelf-details { animation: none; } }
 .shelf-stage img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 /* Rack v3: the middle record is side-on, so only its spine shows. */
-.shelf-stage[data-layout="rack"] .rk.edge .rk-front { visibility: hidden; }
+.shelf-stage[data-layout="rack"] .rk.edge .rk-front, .shelf-stage[data-layout="rack"] .rk.edge .rk-back { visibility: hidden; }
 .shelf-world { pointer-events: none; }
 .shelf-world .rk { pointer-events: auto; }
 
@@ -689,3 +689,8 @@ details.group > summary .count { margin-left: auto; }
 .disc.d-cd { background:
     radial-gradient(circle, transparent 0 6%, var(--line) 6.5% 8%, rgba(255,255,255,.55) 8.5% 15%, var(--line) 15.5% 16.5%, transparent 17%),
     conic-gradient(from 20deg, #d9d6e0, #f7f3ff, #bfc8d8, #f3e6ff, #c9d6cf, #fff6dc, #d9d6e0); }
+/* The back of the sleeve, seen on records left of the middle in the rack. */
+.rk-back { position: absolute; inset: 0; transform: rotateY(180deg) translateZ(calc(var(--th) / 2)); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.rk-back .art { height: 100%; border-radius: 3px; border-width: 2px; }
+.rk-back::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; border-radius: 3px; }
+.shelf-stage[data-layout="stack"] .rk-back { display: none; }

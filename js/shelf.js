@@ -53,21 +53,26 @@ export function createShelf(stage, opts) {
          rhythm with clear gaps, and records further out drift back and flatten a little. */
       const P = rackPitch();
       const e = k * k * (3 - 2 * k); /* smoothstep 0..1 across the first record */
-      const X = d * P + s.anchor;
-      const Z = -Math.min(rest, 8) * S * 0.07;
-      /* Every cover should *look* equally steep. Records off to the side are seen at an angle, so
-         turn them further by that viewing angle; otherwise the outer covers open up and fill the gaps. */
+      /* The row follows a gentle arc: the middle spine sits closest to you and the ends curve
+         away, turning a little more toward you so you see more of their covers. */
+      const R = S * 4.2, phi = (ad * P) / R;
+      const X = sg * R * Math.sin(phi) + s.anchor;
+      const Z = -R * (1 - Math.cos(phi));
+      /* Every cover should *look* equally steep near the middle. Records off to the side are seen at an
+         angle, so they turn further by that viewing angle; further out they open up a touch along the arc. */
       const view = Math.atan((ad * P) / (S * 2.3)) * 180 / Math.PI;
-      const th = (90 - e * (90 - (73 + view))) * Math.PI / 180;
+      const open = Math.min(rest, 5) * 1.5 + phi * 180 / Math.PI * 0.35;
+      const th = (90 - e * (90 - (73 + view - open))) * Math.PI / 180;
       /* Smaller sleeves (10", 7", CD) stand on the same shelf: same baseline, scaled size. */
       const half = S * kk / 2, c = Math.cos(th), sn = Math.sin(th);
       const Y = (1 - kk) * S / 2;
-      /* Left side turns positive (left spine shows), right side negative (right spine shows);
-         placed so the spine, not the box centre, lands on X. */
+      /* Every record faces the same way, like a real shelf: right of the middle a record turns -θ
+         and shows its front; left of it, it turns θ-180 and shows its back. Either way the same
+         (right-hand) spine is the edge nearest you. Placed so the spine, not the box centre, lands on X. */
       const left = d < 0 || (d === 0 && s.pos > s.target);
       const cx = left ? X + half * c : X - half * c;
       const cz = Z - half * sn;
-      const deg = (left ? 1 : -1) * th * 180 / Math.PI;
+      const deg = (left ? th * 180 / Math.PI - 180 : -th * 180 / Math.PI);
       return { t: "translate3d(" + cx.toFixed(1) + "px," + Y.toFixed(1) + "px," + cz.toFixed(1) + "px) rotateY(" + deg.toFixed(2) + "deg)", shade: Math.min(0.06 + rest * 0.05, 0.4) * k, edge: ad < 0.12 };
     }
     const pitch = Math.max(16, S * 0.085);
@@ -270,6 +275,7 @@ export function createShelf(stage, opts) {
       const el = s.pool.get(i);
       if (el) { el.innerHTML = opts.renderItem(i); sizeNode(el, i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
     },
+    redraw() { if (s.n) draw(); },
     goTo, step(n) { goTo(s.target + n); },
     /* While a record is pulled out, the shelf behind it ignores input. */
     pause(on) { s.paused = !!on; },

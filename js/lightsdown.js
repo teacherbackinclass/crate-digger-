@@ -59,7 +59,7 @@ function buildChair() {
 }
 
 /* ---------- In and out ---------- */
-async function enter() {
+async function enter(quiet) {
   if (st.on) return;
   st.on = true; st.fs = false;
   /* A real full screen where the browser has one (desktop, Android), asked for while it's still your tap.
@@ -77,7 +77,7 @@ async function enter() {
     window.scrollTo(0, 0);
   });
   api.announce("Lights down. Just the records. Spindle is in the bottom corner if you need him.");
-  if (!(await api.getMeta("ldIntroSeen", false))) setTimeout(() => { if (st.on) intro(0); }, reduced ? 0 : 650);
+  if (!quiet && !(await api.getMeta("ldIntroSeen", false))) setTimeout(() => { if (st.on) intro(0); }, reduced ? 0 : 650);
 }
 async function leave() {
   if (!st.on) return;
@@ -135,8 +135,10 @@ function showPill(text) {
 /* In the Rack a sideways drag moves the records, so a view swipe has to start at the screen's edge.
    The shelf never sees a touch that starts there. */
 const nearEdge = (x) => x < EDGE || x > innerWidth - EDGE;
+/* While Spindle hosts a Curator's Route, the tour drives the rack and gestures sit out. */
+const hosting = () => document.body.classList.contains("hosting");
 addEventListener("pointerdown", (e) => {
-  if (!st.on || st.wall || st.menu || e.pointerType === "mouse") return;
+  if (!st.on || st.wall || st.menu || hosting() || e.pointerType === "mouse") return;
   if (nearEdge(e.clientX) && !api.isFocused()) e.stopPropagation();
 }, true);
 
@@ -177,7 +179,7 @@ function restoreZoom(on, m = api.mode()) {
   document.body.style.setProperty("--ldzl", String(zoom.list));
 }
 function pinchStart(src) {
-  if (pz.on || st.menu || api.isFocused()) return false;
+  if (pz.on || st.menu || hosting() || api.isFocused()) return false;
   sw = null; multi = true;
   api.cancelDrag();
   pz.on = true; pz.src = src; pz.r = 1; pz.key = zkey(); pz.z0 = zoom[pz.key];
@@ -198,7 +200,7 @@ function pinchEnd() {
 let sw = null, multi = false, t0d = 0, pinchT = 0;
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 addEventListener("touchstart", (e) => {
-  if (!st.on || st.menu) return;
+  if (!st.on || st.menu || hosting()) return;
   if (e.touches.length >= 2) {
     sw = null; multi = true;
     if (e.touches.length === 2 && (pz.src === "touch" || pinchStart("touch"))) { pz.src = "touch"; t0d = dist(e.touches) / (pz.r || 1); }
@@ -221,7 +223,7 @@ addEventListener("touchmove", (e) => {
   }
 }, { capture: true, passive: false });
 function touchDone(e) {
-  if (!st.on) return;
+  if (!st.on || hosting()) return;
   if (pz.on && pz.src === "touch" && e.touches.length < 2) pinchEnd();
   if (multi) { sw = null; if (e.touches.length === 0) multi = false; return; }
   if (e.type === "touchcancel") { sw = null; return; }
@@ -259,7 +261,7 @@ addEventListener("wheel", (e) => {
 }, { capture: true, passive: false });
 
 addEventListener("keydown", (e) => {
-  if (!st.on || e.target.closest("input, select, textarea")) return;
+  if (!st.on || hosting() || e.target.closest("input, select, textarea")) return;
   if (e.key === "Escape") {
     if (st.menu) { e.preventDefault(); closeCard(); return; }
     if (st.wall) { e.preventDefault(); closeWall(true); return; }
@@ -324,6 +326,7 @@ function menu() {
     '<div class="opts">' +
     (st.wall ? '<button class="btn cool" type="button" data-act="unwall">Back to the ' + NAMES[m] + "<i>off the wall</i></button>"
       : '<button class="btn cool" type="button" data-act="wall">The whole wall<i>every record</i></button>') +
+    '<button class="btn hot" type="button" data-act="host">Curator\'s Route<i>3 records</i></button>' +
     '<button class="btn" type="button" data-act="help">How this works<i>3 steps</i></button>' +
     '<button class="btn go" type="button" data-act="up">Lights up<i>back to the app</i></button>' +
     "</div>");
@@ -351,6 +354,7 @@ card.addEventListener("click", (e) => {
   if (a === "wall") { closeCard(); openWall(); }
   else if (a === "unwall") { closeCard(); closeWall(true); }
   else if (a === "help") intro(0);
+  else if (a === "host") { closeCard(); closeWall(); api.host(); }
   else if (a === "up") { closeCard(); leave(); }
   else if (a === "skip" || a === "done") closeCard();
 });
@@ -387,6 +391,7 @@ function react(kind) {
     move("flip-side", 1000); say(pick(FLIP));
     return;
   }
+  if (kind === "back") { say(pick(["Back in the chair. Good walk.", "Feet up. That was a decent route.", "Chair's still warm. Good."]), 2200); return; }
   if (kind === "played") say(pick(["On it goes.", "Needle's down.", "Good pick."]), 1800);
 }
 

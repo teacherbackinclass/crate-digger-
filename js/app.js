@@ -9,8 +9,9 @@ import { initLightsDown, lightsDown } from "./lightsdown.js";
 import { initListen, listen } from "./listen.js";
 import { feel } from "./feel.js";
 import { initHost, host } from "./host.js";
+import { initWardrobe, wardrobe } from "./wardrobe.js";
 
-const VERSION = "2.12.0";
+const VERSION = "2.13.0";
 
 /* =================== State =================== */
 let records = [];
@@ -54,6 +55,7 @@ let renderQueued = false;
 function saveRec(r) {
   db.put("records", r).catch(() => toast("Couldn't save. Is the phone out of space?"));
   scheduleRender();
+  wardrobe.check();
 }
 function scheduleRender() {
   if (renderQueued) return;
@@ -1105,7 +1107,7 @@ $("backup-btn").addEventListener("click", async () => {
   const photos = await db.all("photos");
   const packed = [];
   for (const p of photos) packed.push({ id: p.id, data: await blobToDataURL(p.blob) });
-  const json = JSON.stringify({ app: "crate-digger", version: 2, exportedAt: new Date().toISOString(), records, photos: packed });
+  const json = JSON.stringify({ app: "crate-digger", version: 2, exportedAt: new Date().toISOString(), records, photos: packed, wardrobe: wardrobe.dump() });
   const how = await saveFile("crate-digger-backup-" + stamp() + ".json", json, "application/json");
   msg.textContent = how === "cancelled" ? "" : "Backup of " + records.length + " records and " + packed.length + " photos " + (how === "shared" ? "ready." : "downloaded.");
   if (how !== "cancelled") db.setMeta("lastBackup", new Date().toISOString()).then(renderStorage);
@@ -1125,6 +1127,7 @@ $("restore-file").addEventListener("change", async (e) => {
       if (i > -1) { records[i] = r; updated++; } else { records.push(r); added++; }
     }
     await db.putMany("records", data.records.filter((r) => r && r.id && r.source));
+    if (data.wardrobe) wardrobe.restore(data.wardrobe);
     msg.textContent = "Restored " + added + " new and " + updated + " updated records.";
     scheduleRender(); refreshDatalists();
   } catch (err) { msg.textContent = "That file isn't a Crate Digger backup."; }
@@ -1193,12 +1196,14 @@ function renderAll() {
 /* =================== Spindle: moments and plays =================== */
 /* Plays: counted each time you say "Put it on" to one of Spindle's picks, and shown on the record's details. */
 function markPlayed(r) {
+  const before = { last: r.lastPlayed || null, plays: r.plays || 0 };
   r.plays = (r.plays || 0) + 1;
   r.lastPlayed = new Date().toISOString();
   lightsDown.react(r.plays === 1 ? "firstSpin" : "played");
   db.put("records", r).catch(() => {});
   if (ui.sheetId === r.id) renderSheet();
   if (ui.focusId === r.id) renderFocusDetails();
+  wardrobe.played(r, before.last, before.plays, r.addedAt);
 }
 function playedLine(r) {
   if (!r.plays) return "0 times. Spindle hasn't put it on yet.";
@@ -1242,6 +1247,7 @@ const townShort = () => (settings.town || "").split(",")[0];
 async function checkWeather() {
   if (settings.townLat == null || !navigator.onLine) return;
   try { weather = await weatherNow(settings.townLat, settings.townLon, townUnit()); } catch (e) { weather = null; }
+  wardrobe.setWeather(weather);
 }
 $("town-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1340,7 +1346,15 @@ async function boot() {
   const start = location.hash.slice(1);
   showView(["scan", "collection", "settings"].includes(start) ? start : records.length ? "collection" : "scan");
   renderAll();
-  const hello = greetLine();
+  await initWardrobe({
+    records: () => records,
+    lightsOn: () => lightsDown.on,
+    say: (line) => mood("happy", line, 1200),
+    feel: () => feel.tick && feel.tick(),
+    getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
+    setMeta: (k, v) => db.setMeta(k, v).catch(() => {})
+  });
+  const hello = wardrobe.hasGift() ? "" : greetLine();
   if (hello) mood("", hello);
   /* Once the weather's in, it takes over the greeting unless something bigger was said (a long gap, a new haul). */
   $("town").value = settings.town || "";
@@ -1401,7 +1415,8 @@ initBuddy({
   soundOn: () => settings.buddySound,
   lightsDown() { if (ui.view !== "collection") showView("collection"); lightsDown.enter(); },
   host() { if (ui.view !== "collection") showView("collection"); host.start(); },
-  setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); }
+  setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); },
+  wardrobe
 });
 
 /* Lights Down: the records full screen, with Spindle in his chair in the corner */
@@ -1437,6 +1452,7 @@ initLightsDown({
   getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
   setMeta: (k, v) => db.setMeta(k, v).catch(() => {}),
   host: () => host.start(),
+  onEnter: () => wardrobe.lightsDown(),
   announce
 });
 $("ld-enter").addEventListener("click", () => lightsDown.enter());
@@ -1476,7 +1492,8 @@ initHost({
   hue: (r) => hue(r.artist + r.title),
   art: (r) => art(r),
   sizeVars,
-  hydrate: hydratePhotos
+  hydrate: hydratePhotos,
+  onRouteDone: () => wardrobe.routeDone()
 });
 
 window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };

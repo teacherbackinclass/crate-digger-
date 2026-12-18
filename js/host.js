@@ -563,6 +563,7 @@ async function finale(g) {
   await hop(r.left + r.width / 2 - bw() / 2, r.top, g, 560, 60);
   walker.hidden = true;
   seat.classList.add("sat");
+  if (api.onRouteDone) api.onRouteDone();
   showNote('<p class="hs-eye">Curator\'s Route</p><h3>That\'s the set</h3>' + routeDots(3) +
     "<p>" + esc(pick(["Warm up, detour, closer. That's a side of a mixtape.", "Three records, start to finish. That's a proper listen.", "Same crate, different road. Good one."])) + "</p>",
     [{ act: "again", label: "Another route", cls: "go" }, { act: "end", label: "Back to the rack" }]);

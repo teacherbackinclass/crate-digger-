@@ -435,12 +435,30 @@ async function stickBack() {
 /* ---------- The menu ---------- */
 async function menu(aside) {
   pose("idle");
-  const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || greeting()) + "</p>", [
+  const wd = api.wardrobe;
+  /* Something turned up in the crate: that comes first. */
+  const gift = wd && wd.nextGift();
+  if (gift) {
+    mood("happy");
+    const one = gift.items.length === 1;
+    const v = await speak('<h3>' + esc(gift.title) + '</h3><div class="wd-gifts' + (one ? "" : " many") + '">' + gift.art + "</div><p>" + esc(gift.line) + "</p>",
+      one ? [{ label: "Wear it", value: "wear", cls: "go" }, { label: "Later", value: "later" }]
+        : [{ label: "Open the wardrobe", value: "open", cls: "go" }, { label: "Later", value: "later" }]);
+    mood(null);
+    if (v === "open") { await stickBack(); wd.open(); return; }
+    const line = wd.ack(v === "wear");
+    if (line) { sfx.thwap(); await speak("<p>" + esc(line) + "</p>", null, 1900); }
+    return menu("Anything else?");
+  }
+  const sugg = !aside && wd ? wd.menuAside() : "";
+  const wsg = wd && wd.suggestion();
+  const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || sugg || greeting()) + "</p>", [
     api.count() ? { label: { rack: "Run the rack", stack: "Spin the stack", covers: "Drop a disc", list: "Help me pick" }[api.mode()], value: "pick", cls: "go", hint: "I'll pick one" } : null,
     api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
     api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
     api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
     api.count() >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "hot", hint: "I'll host 3 records" } : null,
+    wd ? { label: "Wardrobe", value: "wardrobe", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
     { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, sleeves, needle" },
     { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
   ]);
@@ -470,6 +488,12 @@ async function menu(aside) {
     await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
     await stickBack();
     api.host();
+    return;
+  }
+  if (choice === "wardrobe") {
+    await speak("<p>" + esc(pick(["Let's see what's in the crate.", "Dress me. Within reason.", "Wardrobe. Mind the cape."])) + "</p>", null, 1100);
+    await stickBack();
+    wd.open();
     return;
   }
   if (choice === "sound") {

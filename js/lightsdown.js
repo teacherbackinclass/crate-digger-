@@ -62,6 +62,7 @@ function buildChair() {
 async function enter(quiet) {
   if (st.on) return;
   st.on = true; st.fs = false;
+  if (api.onEnter) api.onEnter();
   /* A real full screen where the browser has one (desktop, Android), asked for while it's still your tap.
      An iPhone Home Screen app is already full screen. */
   try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) { /* not offered */ }

@@ -1,0 +1,112 @@
+/* Spindle's wardrobe. Sits on top of app.css and buddy.css and only uses their palette. */
+
+/* Gear can poke past his outline (a hat brim, a pom-pom, a cape) */
+svg:has(.outfit) { overflow: visible; }
+.outfit .fog { opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.outfit .glint { opacity: 0; }
+
+/* Weather touches: lenses mist over in the wet, shades catch the sun, the sou'wester drips */
+.wx-fog .outfit .fog { opacity: .55; }
+.wx-fog .buddy .outfit .fog { animation: demist 7s ease-in-out infinite; }
+@keyframes demist { 0%, 100% { opacity: .55; } 45% { opacity: .2; } 60% { opacity: .55; } }
+[data-wx="clear"] .outfit .glint, [data-wx="partly"] .outfit .glint { animation: glint 6s ease-in-out infinite; }
+@keyframes glint { 0%, 84%, 100% { opacity: 0; } 90% { opacity: 1; } }
+.outfit .drip { animation: drip 4.5s ease-in infinite; transform-box: fill-box; }
+@keyframes drip { 0%, 60% { transform: translateY(0); opacity: 0; } 66% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
+.outfit .rain-check { animation: tagin .6s cubic-bezier(.3,1.6,.5,1) backwards; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes tagin { from { transform: rotate(-40deg) scale(.4); opacity: 0; } }
+
+/* In Lights Down he barely moves: no drip, no glint, no demisting. The fog just sits there. */
+.lights-down .ld-chair .outfit * { animation: none !important; }
+
+/* A little gift tag on the sticker when he's found something */
+.spindle.gift .sticker::after {
+  content: ""; position: absolute; right: 2px; top: 8px; width: 18px; height: 18px; border-radius: 5px;
+  background: var(--mustard) linear-gradient(90deg, transparent 7px, var(--magenta) 7px 11px, transparent 11px);
+  border: 2.5px solid var(--line); transform: rotate(12deg);
+  animation: gifthop 3.2s ease-in-out infinite;
+}
+@keyframes gifthop { 0%, 86%, 100% { transform: rotate(12deg); } 90% { transform: rotate(-6deg) translateY(-3px); } 95% { transform: rotate(18deg); } }
+
+.spindle.gift .sticker.gone::after, .spindle.gift .sticker.peel::after { display: none; }
+
+/* The gift, in his bubble */
+.say .wd-gifts { display: flex; gap: 6px; justify-content: center; }
+.say .wd-gifts .wd-mini { width: 72px; height: auto; }
+.say .wd-gifts.many .wd-mini { width: 56px; }
+
+/* ---------- The wardrobe itself ---------- */
+.wd {
+  position: fixed; inset: 0; z-index: 3300; display: grid; place-items: end center;
+  background: rgba(13,5,17,0); transition: background .22s;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+}
+.wd.in { background: rgba(13,5,17,.6); }
+.wd-card {
+  width: min(640px, 100%); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px);
+  background: var(--surface); border: 3px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0;
+  box-shadow: 0 -6px 0 var(--magenta);
+  display: grid; grid-template-rows: auto auto auto 1fr; overflow: hidden;
+  transform: translateY(105%); transition: transform .3s cubic-bezier(.3,1.2,.5,1);
+}
+.wd.in .wd-card { transform: none; }
+.wd-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 6px; }
+.wd-top h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.05; }
+.wd-stage { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center; padding: 6px 16px 10px; }
+.wd-mirror {
+  width: 120px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, var(--surface-2), var(--bg) 72%); border: 3px solid var(--line);
+}
+.wd-mirror svg { width: 74px; height: auto; overflow: visible; transform: rotate(-4deg); }
+.wd-mirror .depth, .wd-mirror .mouth-happy, .wd-mirror .mouth-sad, .wd-mirror .mouth-o, .wd-mirror .sparkles, .wd-mirror .dots { opacity: 0; }
+.wd-mirror .outfit { animation: wdin .35s cubic-bezier(.3,1.6,.5,1); transform-box: view-box; transform-origin: 60px 58px; }
+@keyframes wdin { from { transform: scale(.85); opacity: .3; } }
+.wd-says { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.wd-tally { margin: 0; text-transform: uppercase; letter-spacing: .12em; font-size: .74rem; font-weight: 800; color: var(--mustard); }
+.wd-note {
+  margin: 0; background: var(--cream); color: var(--ink); border: 3px solid var(--line); border-radius: 14px;
+  padding: 8px 12px; font-weight: 700; font-size: .95rem; line-height: 1.3; box-shadow: 3px 3px 0 var(--mustard); position: relative;
+}
+.wd-note::before { content: ""; position: absolute; left: -11px; top: 14px; border: 8px solid transparent; border-right-color: var(--line); border-left: 0; }
+.wd-says .btn.small { min-height: 36px; padding: 4px 12px; font-size: .84rem; }
+.wd-slots { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 10px; scrollbar-width: none; }
+.wd-slots .chip {
+  flex: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--surface-2); color: var(--cream); font-weight: 800; font-size: .88rem; font-family: inherit;
+}
+.wd-slots .chip[aria-selected="true"] { background: var(--cream); color: var(--ink); }
+.wd-grid {
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 10px;
+  padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 22px);
+}
+.wd-tile {
+  all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: grid; justify-items: center; gap: 3px; align-content: start;
+  padding: 8px 8px 10px; border-radius: 16px; border: 3px solid var(--line); background: var(--bg);
+  box-shadow: 0 4px 0 var(--line); text-align: center; transition: transform .08s, box-shadow .08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.wd-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.wd-tile:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+.wd-tile .wd-mini { width: 64px; height: auto; overflow: visible; }
+.wd-tile b { font-size: .9rem; line-height: 1.15; }
+.wd-tile small { font-size: .74rem; line-height: 1.2; color: var(--muted); font-weight: 600; text-wrap: balance; }
+.wd-tile em { font-style: normal; font-family: var(--font-mono); font-size: .7rem; color: var(--muted); }
+.wd-tile.on { background: var(--surface-2); box-shadow: 0 4px 0 var(--line), inset 0 0 0 3px var(--mustard); }
+.wd-tile.locked { background: transparent; border-style: dashed; box-shadow: none; }
+.wd-tile.locked b { color: var(--muted); }
+.wd-mini .sil { filter: brightness(0); opacity: .45; }
+.wd-bar { width: 80%; height: 8px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface-2); overflow: hidden; margin-top: 3px; }
+.wd-bar i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--mustard) 0 6px, var(--tangerine) 6px 12px); }
+.wd-flag {
+  position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(-3deg); white-space: nowrap;
+  background: var(--teal); color: var(--ink); border: 2px solid var(--line); border-radius: 8px; padding: 0 7px;
+  font-size: .68rem; font-weight: 900; text-transform: uppercase; letter-spacing: .06em;
+}
+.wd-flag.on { background: var(--mustard); }
+.wd-tile.sugg { box-shadow: 0 4px 0 var(--line), inset 0 0 0 3px var(--teal); }
+body.wd-open { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .outfit *, .spindle.gift .sticker::after, .wd-card, .wd-mirror .outfit { animation: none !important; transition: none !important; }
+}

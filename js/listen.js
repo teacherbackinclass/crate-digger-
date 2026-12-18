@@ -146,13 +146,16 @@ function update() {
       if (frac >= 1) runout();
     } else {
       /* Run-out: the needle rides the locked groove and ticks once a turn */
+      /* ...for a few seconds, then it fades and leaves you to it */
       const now = Date.now();
-      if (now - st.lastRev >= st.rev * 1000) { st.lastRev = now; feel.runoutTick(); }
+      if (st.runoutAt && now - st.runoutAt > 6000) { st.runoutAt = 0; feel.settle(); }
+      else if (st.runoutAt && now - st.lastRev >= st.rev * 1000) { st.lastRev = now; feel.runoutTick(); }
     }
   }
 }
 function runout() {
   st.phase = "runout";
+  st.runoutAt = Date.now();
   setArm(grooveAngle(1.04), false, 900);
   feel.runout();
   tracksEl.querySelectorAll(".ls-trk").forEach((b) => { b.classList.remove("on"); b.classList.add("done"); });
@@ -260,7 +263,7 @@ async function dropNeedle(at, line) {
   await sleep(240);
   if (!st.open || st.r !== r) return;
   feel.needleDown();
-  st.settleAt = Date.now() + 6500;
+  st.settleAt = Date.now() + 4000;
   st.t0 = Date.now() - at * 1000;
   st.lastTrack = -1;
   st.phase = "play";

@@ -51,8 +51,8 @@ function thump(A, t, f0, f1, dur, peak) {
 function pop(A, t, peak) { noise(A, t, 0.004 + Math.random() * 0.01, "highpass", 1800 + Math.random() * 3000, 1500, peak, 0.001, 0.5); }
 
 /* ---------- The crackle bed while a record spins ----------
-   Loud-ish in the lead-in groove, then it settles to a faint bed under your real record,
-   and swells again in the run-out. */
+   It plays in the lead-in groove for a few seconds, then fades out so your real record has the room,
+   and comes back briefly in the run-out. */
 const bed = { gain: null, src: null, timer: 0, level: 0 };
 function startBed(level) {
   const A = sharedAudio(); if (!A) return;
@@ -78,13 +78,14 @@ function setBed(level) {
   bed.gain.gain.cancelScheduledValues(t);
   bed.gain.gain.setTargetAtTime(Math.max(0.0001, level * 0.09), t, 0.6);
 }
-function stopBed() {
+/* fade: seconds to fade out over (a quick cut when the needle lifts) */
+function stopBed(fade = 0.25) {
   clearInterval(bed.timer); bed.timer = 0; bed.level = 0;
   const A = sharedAudio();
   if (bed.gain && A) {
     const g = bed.gain, s = bed.src, t = A.ctx.currentTime;
-    g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.08);
-    setTimeout(() => { try { s.stop(); } catch (e) { /* already stopped */ } g.disconnect(); }, 600);
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + fade);
+    setTimeout(() => { try { s.stop(); } catch (e) { /* already stopped */ } g.disconnect(); }, fade * 1000 + 200);
   }
   bed.gain = null; bed.src = null;
 }
@@ -124,10 +125,10 @@ export const feel = {
     for (let i = 0; i < 6; i++) pop(A, t + 0.05 + Math.random() * 0.5, 0.1 + Math.random() * 0.12);
     startBed(0.6);
   },
-  /* After the lead-in, the crackle drops to a faint bed under your record. */
-  settle() { if (bed.gain) setBed(0.12); },
+  /* After the lead-in, the crackle fades away so your record has the room to itself. */
+  settle() { if (bed.gain) stopBed(1.6); },
   /* The run-out groove: a soft tick every turn of the platter, crackle back up. */
-  runout() { if (bed.gain) setBed(0.35); },
+  runout() { startBed(0.35); },
   runoutTick() {
     const A = sharedAudio(); if (!A) return;
     const t = A.ctx.currentTime;

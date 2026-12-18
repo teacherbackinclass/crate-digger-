@@ -19,8 +19,10 @@ export function createShelf(stage, opts) {
 
   function measure() {
     const r = stage.getBoundingClientRect();
-    if (s.layout === "rack") s.size = clamp(Math.min(r.width * 0.42, r.height * 0.62), 130, 280);
-    else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300);
+    /* Lights Down has the whole screen, so records may grow a little bigger there. */
+    const big = document.body.classList.contains("lights-down") ? 1.3 : 1;
+    if (s.layout === "rack") s.size = clamp(Math.min(r.width * (big > 1 ? 0.56 : 0.42), r.height * 0.62), 130, 280 * big);
+    else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300 * big);
     stage.style.setProperty("--size", s.size + "px");
     stage.style.setProperty("--stage-h", r.height + "px");
     /* The rack's V is centred in the space right of the frosted panel (the whole stage on a phone). */
@@ -279,6 +281,14 @@ export function createShelf(stage, opts) {
     goTo, step(n) { goTo(s.target + n); },
     /* While a record is pulled out, the shelf behind it ignores input. */
     pause(on) { s.paused = !!on; },
+    /* Drops a drag in progress (a second finger came down to pinch) and settles on a record. */
+    cancelDrag() {
+      if (!s.drag) return;
+      const moved = s.drag.moved;
+      s.drag = null; stage.classList.remove("dragging");
+      if (moved) { s.suppressClick = true; setTimeout(() => { s.suppressClick = false; }, 60); }
+      goTo(s.pos);
+    },
     get index() { return s.current; },
     get count() { return s.n; }
   };

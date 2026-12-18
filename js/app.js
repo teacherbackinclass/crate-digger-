@@ -5,8 +5,9 @@ import { createShelf } from "./shelf.js";
 import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
 import { findTown, weatherNow } from "./weather.js";
 import { recommend, describe, weatherGreeting } from "./moment.js";
+import { initLightsDown, lightsDown } from "./lightsdown.js";
 
-const VERSION = "2.9.3";
+const VERSION = "2.10.0";
 
 /* =================== State =================== */
 let records = [];
@@ -538,10 +539,11 @@ const shelf = createShelf(shelfStage, {
   renderItem(i) {
     const r = shelfList[i];
     if (!r) return "";
-    const text = '<span>' + esc(displayArtist(r)) + " · " + esc(displayTitle(r)) + "</span>";
+    /* Printed like a real spine: artist in bold, title lighter */
+    const text = "<span><b>" + esc(displayArtist(r)) + "</b>" + (r.title ? " " + esc(displayTitle(r)) : "") + "</span>";
     const c = hue(r.artist + r.title);
     /* The spine is a strip of the cover art when we have it, like a real sleeve's printed edge. */
-    const pic = r.cover && !r.photoFront ? ";background-image:linear-gradient(rgba(13,5,17,.5),rgba(13,5,17,.5)),url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
+    const pic = r.cover && !r.photoFront ? ";--pic:url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
     /* Records all face the same way: right of the middle you see fronts, left of it you see backs. */
     return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
       '<div class="rk-back">' + art(r, "back") + "</div>" +
@@ -562,6 +564,10 @@ const shelf = createShelf(shelfStage, {
   onActivate(i) { if (shelfList[i]) focusRecord(i); }
 });
 
+/* The stage clips its 3D records, but the browser will still scroll it sideways to show a tapped button
+   near the edge, which slides the pulled-out record off-centre. Keep it pinned. */
+shelfStage.addEventListener("scroll", () => { if (shelfStage.scrollLeft || shelfStage.scrollTop) { shelfStage.scrollLeft = 0; shelfStage.scrollTop = 0; } });
+
 /* ---------- Pulling a record out of the shelf ---------- */
 const frost = $("shelf-frost"), focusBox = $("shelf-focus");
 function focusRecord(i) {
@@ -576,7 +582,8 @@ function focusRecord(i) {
     '<button class="focus-close" type="button" data-unfocus aria-label="Back to the shelf">✕</button>' +
     '<button class="focus-nav prev" type="button" data-fnav="-1" aria-label="Previous record"' + (i <= 0 ? " disabled" : "") + ">‹</button>" +
     '<button class="focus-nav next" type="button" data-fnav="1" aria-label="Next record"' + (i >= shelfList.length - 1 ? " disabled" : "") + ">›</button>" +
-    inspectStage(r);
+    inspectStage(r) +
+    '<button class="btn go focus-play" type="button" data-play>Put it on</button>';
   focusBox.classList.remove("pull"); void focusBox.offsetWidth; focusBox.classList.add("pull");
   hydratePhotos(focusBox);
   renderFocusDetails();
@@ -585,6 +592,8 @@ function focusRecord(i) {
   focusBox.querySelector(".insp-stage").focus({ preventScroll: true });
   announce(displayArtist(r) + ", " + displayTitle(r) + ". Front cover.");
 }
+/* Turning a sleeve over to its back is a Flip Side moment for Spindle in Lights Down. */
+function flipped() { if (ui.inspect === 2) lightsDown.react("flipSide"); }
 function unfocus() {
   if (!ui.focusId) return;
   ui.focusId = null;
@@ -607,9 +616,10 @@ frost.addEventListener("click", unfocus);
 focusBox.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.hasAttribute("data-unfocus")) { unfocus(); return; }
+  if (t.hasAttribute("data-play")) { const r = byId(ui.focusId); if (r) markPlayed(r); return; }
   if (t.dataset.fnav) { const n = ui.focusIndex + Number(t.dataset.fnav); shelf.goTo(n); focusRecord(n); return; }
-  if (t.hasAttribute("data-cycle")) { setInspect(((ui.inspect || 0) + 1) % 3, focusBox); return; }
-  if (t.closest(".insp-steps")) { setInspect(Number(t.dataset.state), focusBox); }
+  if (t.hasAttribute("data-cycle")) { setInspect(((ui.inspect || 0) + 1) % 3, focusBox); flipped(); return; }
+  if (t.closest(".insp-steps")) { setInspect(Number(t.dataset.state), focusBox); flipped(); }
 });
 focusBox.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); unfocus(); }
@@ -714,7 +724,9 @@ function renderCovers(list) {
 }
 $("covers").addEventListener("click", (e) => {
   const f = e.target.closest("[data-flip]"); if (!f) return;
-  f.setAttribute("aria-pressed", String(f.getAttribute("aria-pressed") !== "true"));
+  const back = f.getAttribute("aria-pressed") !== "true";
+  f.setAttribute("aria-pressed", String(back));
+  if (back) lightsDown.react("flipSide");
 });
 $("flip-all").addEventListener("click", (e) => {
   ui.flipAll = !ui.flipAll;
@@ -1147,6 +1159,7 @@ function renderAll() {
 function markPlayed(r) {
   r.plays = (r.plays || 0) + 1;
   r.lastPlayed = new Date().toISOString();
+  lightsDown.react(r.plays === 1 ? "firstSpin" : "played");
   db.put("records", r).catch(() => {});
   if (ui.sheetId === r.id) renderSheet();
   if (ui.focusId === r.id) renderFocusDetails();
@@ -1349,8 +1362,44 @@ initBuddy({
   /* Where a record sits in the current Rack or Stack, or -1 */
   shelfIndexOf: (r) => shelfList.indexOf(r),
   soundOn: () => settings.buddySound,
+  lightsDown() { if (ui.view !== "collection") showView("collection"); lightsDown.enter(); },
   setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); }
 });
+
+/* Lights Down: the records full screen, with Spindle in his chair in the corner */
+initLightsDown({
+  mode: () => settings.mode,
+  setMode(m) { saveSetting("mode", m); renderCollection(); },
+  rerender() { shelfList = []; renderCollection(); },
+  list: viewList,
+  art: (r) => art(r),
+  sizeVars,
+  label: (r) => displayArtist(r) + ", " + displayTitle(r),
+  hydrate: hydratePhotos,
+  currentId() {
+    if (settings.mode === "rack" || settings.mode === "stack") return shelfList[shelf.index] ? shelfList[shelf.index].id : null;
+    return ui.ldLast || null;
+  },
+  goToRecord(id) {
+    ui.ldLast = id;
+    if (settings.mode === "rack" || settings.mode === "stack") {
+      const i = shelfList.findIndex((r) => r.id === id);
+      if (i >= 0) { ui.carId = id; shelf.goTo(i, false); }
+      return;
+    }
+    const el = document.querySelector(settings.mode === "covers" ? '#covers [data-flip="' + CSS.escape(id) + '"]' : '#list [data-open="' + CSS.escape(id) + '"]');
+    if (!el) return;
+    const d = el.closest("details"); if (d) d.open = true;
+    el.scrollIntoView({ block: "center" });
+    el.classList.remove("ld-here"); void el.offsetWidth; el.classList.add("ld-here");
+  },
+  isFocused: () => !!ui.focusId || sheet.open,
+  cancelDrag: () => shelf.cancelDrag(),
+  getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
+  setMeta: (k, v) => db.setMeta(k, v).catch(() => {}),
+  announce
+});
+$("ld-enter").addEventListener("click", () => lightsDown.enter());
 
 window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };
 boot();

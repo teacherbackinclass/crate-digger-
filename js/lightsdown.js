@@ -1,0 +1,322 @@
+/* Lights Down: the records and nothing else.
+   The header, tabs, filters and buttons fade away and the Collection fills the screen in whichever
+   view you were in. Swipe in from either edge (or anywhere, outside the Rack) to change view, pinch in
+   to see the whole wall, and tap a record on the wall to dive back to it. Spindle sits in the corner in
+   his armchair like a light switch: tap him for help, views, the wall, or Lights up.
+   He stays still at rest. Only a First Spin (a record's first ever play) and the Flip Side (turning a
+   sleeve over) get him moving. Everything about the app goes through `api`, handed over by app.js. */
+
+const MODES = ["rack", "stack", "covers", "list"];
+const NAMES = { rack: "Rack", stack: "Stack", covers: "Covers", list: "List" };
+const EDGE = 28; /* px from the screen edge where a view swipe can start in the Rack */
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+let api = null;
+const st = { on: false, wall: false, menu: false, intro: -1, lastFlip: 0, themeWas: "" };
+
+/* ---------- The pieces, added once at the end of the page ---------- */
+document.body.insertAdjacentHTML("beforeend",
+  '<div class="ld-dim" id="ld-dim" hidden></div>' +
+  '<div class="ld-wall" id="ld-wall" role="dialog" aria-label="The whole wall. Tap a record to go to it." hidden><div class="ld-wall-grid" id="ld-wall-grid"></div></div>' +
+  '<div class="ld-pill" id="ld-pill" aria-hidden="true" hidden></div>' +
+  '<button class="ld-chair" id="ld-chair" type="button" aria-label="Spindle. Tap for help, views or Lights up." hidden></button>' +
+  '<div class="ld-tag" id="ld-tag" aria-hidden="true" hidden></div>' +
+  '<div class="say ld-menu" id="ld-menu" role="dialog" aria-label="Spindle" hidden></div>');
+const $ = (id) => document.getElementById(id);
+const dim = $("ld-dim"), wall = $("ld-wall"), grid = $("ld-wall-grid"), pill = $("ld-pill"), chair = $("ld-chair"), tag = $("ld-tag"), card = $("ld-menu");
+
+/* Spindle in his chair. His record body and face are copied from the sticker, so he's exactly himself;
+   the chair, his resting arms and his dangling legs are drawn around him. */
+function buildChair() {
+  const src = document.querySelector("#sticker svg .body");
+  chair.innerHTML =
+    '<svg viewBox="0 0 160 172" role="presentation">' +
+    /* chair: back, cushion, skirt, stubby legs, arms */
+    '<g class="ld-c">' +
+    '<path d="M44 160 l-3 10 M116 160 l3 10" stroke="#0D0511" stroke-width="6" stroke-linecap="round"/>' +
+    '<rect x="24" y="16" width="112" height="104" rx="34" fill="#1FB5A8" stroke="#0D0511" stroke-width="4"/>' +
+    '<path d="M44 34 q36 -14 72 0" fill="none" stroke="#FFF1D6" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>' +
+    '<rect x="30" y="122" width="100" height="40" rx="8" fill="#178F85" stroke="#0D0511" stroke-width="4"/>' +
+    '<rect x="28" y="104" width="104" height="24" rx="10" fill="#F5B700" stroke="#0D0511" stroke-width="4"/>' +
+    '<rect x="6" y="80" width="34" height="80" rx="15" fill="#1FB5A8" stroke="#0D0511" stroke-width="4"/>' +
+    '<rect x="120" y="80" width="34" height="80" rx="15" fill="#1FB5A8" stroke="#0D0511" stroke-width="4"/>' +
+    "</g>" +
+    /* Spindle, sunk into the cushion */
+    '<g class="ld-sp"><g transform="translate(80 68) scale(.74) translate(-60 -58)">' + (src ? src.outerHTML.replace(/\sid="[^"]*"/g, "") : "") + "</g></g>" +
+    /* arms resting on the chair arms */
+    '<g class="ld-arms" fill="none" stroke="#0D0511" stroke-width="4" stroke-linecap="round">' +
+    '<path d="M44 82 q-10 4 -18 0"/><path d="M116 82 q10 4 18 0"/>' +
+    '<circle cx="24" cy="81" r="5.5" fill="#FFF1D6" stroke-width="3"/><circle cx="136" cy="81" r="5.5" fill="#FFF1D6" stroke-width="3"/>' +
+    "</g>" +
+    /* legs over the cushion's edge, feet off the floor */
+    '<g class="ld-leg l"><path d="M70 104 L66 142" stroke="#0D0511" stroke-width="4.5" stroke-linecap="round"/>' +
+    '<path d="M54 146 q2 -7 12 -5 l5 2 q2 5 -3 6 h-12 q-3 0 -2 -3z" fill="#F0447F" stroke="#0D0511" stroke-width="3"/></g>' +
+    '<g class="ld-leg r"><path d="M90 104 L94 142" stroke="#0D0511" stroke-width="4.5" stroke-linecap="round"/>' +
+    '<path d="M106 146 q-2 -7 -12 -5 l-5 2 q-2 5 3 6 h12 q3 0 2 -3z" fill="#1FB5A8" stroke="#0D0511" stroke-width="3"/></g>' +
+    "</svg>";
+}
+
+/* ---------- In and out ---------- */
+async function enter() {
+  if (st.on) return;
+  st.on = true; st.fs = false;
+  /* A real full screen where the browser has one (desktop, Android), asked for while it's still your tap.
+     An iPhone Home Screen app is already full screen. */
+  try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) { /* not offered */ }
+  if (!chair.firstChild) buildChair();
+  await fade(() => {
+    document.body.classList.add("lights-down");
+    chair.hidden = false;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) { st.themeWas = meta.content; meta.content = "#0D0511"; }
+    api.rerender();
+    window.scrollTo(0, 0);
+  });
+  api.announce("Lights down. Just the records. Spindle is in the bottom corner if you need him.");
+  if (!(await api.getMeta("ldIntroSeen", false))) setTimeout(() => { if (st.on) intro(0); }, reduced ? 0 : 650);
+}
+async function leave() {
+  if (!st.on) return;
+  st.on = false;
+  closeCard(); closeWall();
+  await fade(() => {
+    document.body.classList.remove("lights-down");
+    chair.hidden = true; tag.hidden = true; pill.hidden = true;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && st.themeWas) meta.content = st.themeWas;
+    api.rerender();
+  });
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ }
+  api.announce("Lights up.");
+}
+/* The room dims, the change happens in the dark, and it comes back up. */
+function fade(fn) {
+  if (reduced) { fn(); return Promise.resolve(); }
+  dim.hidden = false; dim.classList.remove("up"); void dim.offsetWidth; dim.classList.add("down");
+  return new Promise((res) => setTimeout(() => {
+    fn();
+    dim.classList.remove("down"); dim.classList.add("up");
+    setTimeout(() => { dim.hidden = true; dim.classList.remove("up"); res(); }, 360);
+  }, 300));
+}
+/* Leaving the browser's full screen (Esc on a computer) turns the lights back up too. */
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement) { st.fs = true; return; }
+  if (st.on && st.fs) leave();
+});
+
+/* ---------- Changing view ---------- */
+function setMode(m) {
+  if (!MODES.includes(m) || m === api.mode()) { showPill(); return; }
+  api.setMode(m);
+  window.scrollTo(0, 0);
+  showPill();
+}
+function stepMode(n) {
+  const i = MODES.indexOf(api.mode());
+  setMode(MODES[(i + n + MODES.length) % MODES.length]);
+}
+let pillTimer = 0;
+function showPill(text) {
+  pill.innerHTML = text ? esc(text) : '<b>' + NAMES[api.mode()] + "</b>" + MODES.map((m) => '<i class="' + (m === api.mode() ? "on" : "") + '"></i>').join("");
+  pill.hidden = false;
+  pill.classList.remove("out"); void pill.offsetWidth;
+  clearTimeout(pillTimer);
+  pillTimer = setTimeout(() => { pill.classList.add("out"); pillTimer = setTimeout(() => { pill.hidden = true; }, 400); }, 1100);
+}
+
+/* ---------- Gestures ---------- */
+/* In the Rack a sideways drag moves the records, so a view swipe has to start at the screen's edge.
+   The shelf never sees a touch that starts there. */
+const nearEdge = (x) => x < EDGE || x > innerWidth - EDGE;
+addEventListener("pointerdown", (e) => {
+  if (!st.on || st.wall || st.menu || e.pointerType === "mouse") return;
+  if (nearEdge(e.clientX) && !api.isFocused()) e.stopPropagation();
+}, true);
+
+let sw = null, pinch = null;
+const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+addEventListener("touchstart", (e) => {
+  if (!st.on || st.menu) return;
+  if (e.touches.length === 2) {
+    sw = null;
+    api.cancelDrag();
+    pinch = { d0: dist(e.touches), done: false };
+    return;
+  }
+  if (e.touches.length !== 1 || st.wall || api.isFocused()) { sw = null; return; }
+  const t = e.touches[0];
+  sw = { x: t.clientX, y: t.clientY, t: performance.now(), edge: nearEdge(t.clientX) };
+}, { capture: true, passive: true });
+addEventListener("touchmove", (e) => {
+  if (!st.on) return;
+  if (pinch && e.touches.length === 2) {
+    /* Our pinch, not the browser's zoom */
+    e.preventDefault();
+    if (pinch.done) return;
+    const r = dist(e.touches) / pinch.d0;
+    if (!st.wall && r < 0.72) { pinch.done = true; openWall(); }
+    else if (st.wall && r > 1.35) { pinch.done = true; closeWall(true); }
+  }
+}, { capture: true, passive: false });
+addEventListener("touchend", (e) => {
+  if (!st.on) return;
+  if (pinch) { if (e.touches.length === 0) pinch = null; return; }
+  const s = sw; sw = null;
+  if (!s || st.wall || st.menu) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - s.x, dy = t.clientY - s.y, dt = performance.now() - s.t;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || dt > 700) return;
+  /* The Rack only swaps view from an edge swipe; every other view takes a sideways swipe anywhere. */
+  if (api.mode() === "rack" && !s.edge) return;
+  stepMode(dx < 0 ? 1 : -1);
+}, { capture: true, passive: true });
+/* Safari's own pinch-zoom events */
+["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => { if (st.on) e.preventDefault(); }, { passive: false }));
+/* A trackpad pinch arrives as a ctrl+wheel */
+let wheelAcc = 0, wheelT = 0;
+addEventListener("wheel", (e) => {
+  if (!st.on || !e.ctrlKey) return;
+  e.preventDefault(); e.stopPropagation();
+  const now = performance.now();
+  if (now - wheelT > 300) wheelAcc = 0;
+  wheelT = now; wheelAcc += e.deltaY;
+  if (wheelAcc > 40 && !st.wall) { wheelAcc = -400; openWall(); }
+  else if (wheelAcc < -40 && st.wall) { wheelAcc = 400; closeWall(true); }
+}, { capture: true, passive: false });
+
+addEventListener("keydown", (e) => {
+  if (!st.on || e.target.closest("input, select, textarea")) return;
+  if (e.key === "Escape") {
+    if (st.menu) { e.preventDefault(); closeCard(); return; }
+    if (st.wall) { e.preventDefault(); closeWall(true); return; }
+    if (api.isFocused()) return; /* the app puts the pulled-out record back first */
+    e.preventDefault(); leave(); return;
+  }
+  if (st.menu) return;
+  const n = "1234".indexOf(e.key);
+  if (n >= 0) { e.preventDefault(); setMode(MODES[n]); return; }
+  if (e.key === "[" || e.key === "]") { e.preventDefault(); stepMode(e.key === "]" ? 1 : -1); return; }
+  if (e.key === "w" || e.key === "W") { e.preventDefault(); st.wall ? closeWall(true) : openWall(); }
+}, true);
+
+/* ---------- The whole wall ---------- */
+function openWall() {
+  if (st.wall) return;
+  closeCard();
+  const list = api.list();
+  grid.style.setProperty("--cols", String(Math.max(4, Math.round(Math.sqrt(list.length * innerWidth / Math.max(1, innerHeight))))));
+  grid.innerHTML = list.map((r) => '<button class="ld-tile" type="button" style="' + api.sizeVars(r) + '" data-id="' + esc(r.id) + '" aria-label="' + esc(api.label(r)) + '">' + api.art(r) + "</button>").join("");
+  api.hydrate(grid);
+  st.wall = true;
+  wall.hidden = false;
+  wall.classList.remove("in"); void wall.offsetWidth; wall.classList.add("in");
+  const cur = api.currentId && api.currentId();
+  const on = cur && grid.querySelector('[data-id="' + CSS.escape(cur) + '"]');
+  if (on) { on.classList.add("here"); on.scrollIntoView({ block: "center" }); }
+  showPill("The whole wall");
+}
+function closeWall(back) {
+  if (!st.wall) return;
+  st.wall = false;
+  wall.hidden = true; grid.innerHTML = "";
+  if (back) showPill();
+}
+wall.addEventListener("click", (e) => {
+  const t = e.target.closest(".ld-tile"); if (!t) return;
+  closeWall();
+  api.goToRecord(t.dataset.id);
+  showPill();
+});
+
+/* ---------- Spindle's card: help, views, the wall, Lights up ---------- */
+const ASIDES = ["Just you and the records.", "I'll keep it down.", "Good light for it.", "Take your time. I'm comfortable.", "The chair stays. I'm not getting up for less than a first spin."];
+function openCard(html) {
+  card.innerHTML = html;
+  card.hidden = false; st.menu = true;
+  card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+  const f = card.querySelector("button"); if (f) f.focus({ preventScroll: true });
+}
+function closeCard() {
+  if (!st.menu) return;
+  st.menu = false; card.hidden = true; card.innerHTML = "";
+  if (st.intro >= 0) { st.intro = -1; api.setMeta("ldIntroSeen", true); }
+  chair.focus({ preventScroll: true });
+}
+function menu() {
+  const m = api.mode();
+  openCard(
+    '<h3>Lights down</h3><p class="aside">' + esc(pick(ASIDES)) + "</p>" +
+    '<div class="ld-views" role="group" aria-label="View">' + MODES.map((x) => '<button type="button" data-mode="' + x + '" aria-pressed="' + (x === m) + '">' + NAMES[x] + "</button>").join("") + "</div>" +
+    '<div class="opts">' +
+    '<button class="btn cool" type="button" data-act="wall">The whole wall<i>pinch in</i></button>' +
+    '<button class="btn" type="button" data-act="help">How this works<i>3 steps</i></button>' +
+    '<button class="btn go" type="button" data-act="up">Lights up<i>back to the app</i></button>' +
+    "</div>");
+}
+const STEPS = [
+  { h: "Swipe to change view", p: "Swipe in from either edge to go Rack, Stack, Covers, List. Outside the Rack, a sideways swipe anywhere works too." },
+  { h: "Pinch for the whole wall", p: "Pinch in and every record is up on the wall at once. Tap one and you're right back at it." },
+  { h: "I'm the light switch", p: "Tap me for help, to pick a view, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
+];
+function intro(i) {
+  st.intro = i;
+  const s = STEPS[i];
+  openCard(
+    '<p class="ld-step">' + (i + 1) + " of " + STEPS.length + "</p><h3>" + esc(s.h) + "</h3><p>" + esc(s.p) + "</p>" +
+    '<div class="opts two">' +
+    (i ? '<button class="btn" type="button" data-intro="' + (i - 1) + '">Back</button>' : '<button class="btn" type="button" data-act="skip">Skip</button>') +
+    (i < STEPS.length - 1 ? '<button class="btn go" type="button" data-intro="' + (i + 1) + '">Next</button>' : '<button class="btn go" type="button" data-act="done">Got it</button>') +
+    "</div>");
+}
+card.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.mode) { closeCard(); setMode(b.dataset.mode); return; }
+  if (b.dataset.intro) { intro(Number(b.dataset.intro)); return; }
+  const a = b.dataset.act;
+  if (a === "wall") { closeCard(); openWall(); }
+  else if (a === "help") intro(0);
+  else if (a === "up") { closeCard(); leave(); }
+  else if (a === "skip" || a === "done") closeCard();
+});
+chair.addEventListener("click", () => { if (st.menu) closeCard(); else menu(); });
+/* Tapping anywhere else puts the card away */
+document.addEventListener("pointerdown", (e) => {
+  if (st.menu && !e.target.closest("#ld-menu, #ld-chair")) closeCard();
+}, true);
+
+/* ---------- His rare moments ---------- */
+let tagTimer = 0;
+function say(text, ms = 2400) {
+  tag.textContent = text;
+  tag.hidden = false;
+  tag.classList.remove("out"); void tag.offsetWidth;
+  clearTimeout(tagTimer);
+  tagTimer = setTimeout(() => { tag.classList.add("out"); tagTimer = setTimeout(() => { tag.hidden = true; }, 400); }, ms);
+}
+function move(cls, ms) {
+  chair.classList.remove("first-spin", "flip-side"); void chair.offsetWidth;
+  chair.classList.add(cls);
+  setTimeout(() => chair.classList.remove(cls), reduced ? 0 : ms);
+}
+const FIRST = ["First spin. Mind the dust.", "First time on the platter. Big day.", "Breaking it in. Good.", "First spin. I'll remember where I was."];
+const FLIP = ["Flip side.", "The other side. Always worth it.", "Side B. Where they hide the good one.", "Turned over. Proper."];
+function react(kind) {
+  if (!st.on) return;
+  if (kind === "firstSpin") { move("first-spin", 1700); say(pick(FIRST), 2800); return; }
+  if (kind === "flipSide") {
+    /* Only now and then, so it stays a moment */
+    const now = Date.now();
+    if (now - st.lastFlip < 25000) return;
+    st.lastFlip = now;
+    move("flip-side", 1000); say(pick(FLIP));
+    return;
+  }
+  if (kind === "played") say(pick(["On it goes.", "Needle's down.", "Good pick."]), 1800);
+}
+
+/* ---------- Hooking up ---------- */
+export function initLightsDown(a) { api = a; }
+export const lightsDown = { enter, leave, react, get on() { return st.on; } };

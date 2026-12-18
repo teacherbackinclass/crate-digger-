@@ -170,6 +170,7 @@ function pinchMove(r) {
 }
 function pinchEnd() {
   if (!pz.on) return;
+  pinchT = performance.now();
   pz.on = false; pz.src = "";
   const el = pz.el, r = pz.r; pz.el = null;
   const reset = () => { if (!el) return; el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; el.style.transformOrigin = ""; };
@@ -227,8 +228,12 @@ document.addEventListener("gesturechange", (e) => { if (!st.on) return; e.preven
 document.addEventListener("gestureend", (e) => { if (!st.on) return; e.preventDefault(); if (pz.src === "gesture") pinchEnd(); }, { passive: false });
 
 /* Other browsers' trackpad pinch: ctrl+wheel. It ends when the wheel goes quiet. */
+let pinchT = 0;
 addEventListener("wheel", (e) => {
-  if (!st.on || !e.ctrlKey) return;
+  if (!st.on) return;
+  /* While a pinch is going, and just after, stray scroll events don't move the records. */
+  if (!e.ctrlKey) { if (pz.on || performance.now() - pinchT < 350) { e.preventDefault(); e.stopPropagation(); } return; }
+  pinchT = performance.now();
   e.preventDefault(); e.stopPropagation();
   if (!pz.on && !pinchStart("wheel")) return;
   if (pz.src !== "wheel") return;

@@ -440,7 +440,7 @@ async function menu(aside) {
     api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
     api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
     api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
-    { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, bloops" },
+    { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, sleeves, needle" },
     { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
   ]);
   if (choice === "moment") {
@@ -610,6 +610,12 @@ async function dance(r, ms = 6500, move) {
   pose("idle");
   mood(null);
   api.shelf.pause(false);
+  if (r && api.listen) {
+    /* He said yes, so it goes on the turntable. */
+    await speak("<p>" + esc(pick(["Right. To the turntable.", "Go on, then. Needle's waiting.", "Good. I'll get the platter going."])) + "</p>", null, 1300);
+    await stickBack();
+    return api.listen(r);
+  }
   await speak("<p>" + esc(pick(["Right. Back on the wall.", "That'll do. I'll be in the corner.", "Good. Flip it when side A runs out."])) + "</p>", null, 1500);
   return stickBack();
 }
@@ -848,4 +854,7 @@ export function setBuddySound(on) {
   sound.on = !!on;
   if (on) unlockAudio(); else { stopBeat(); if (silentEl) silentEl.pause(); }
 }
+/* Shared with feel.js, so the sleeve and needle sounds use the same audio (and the same switch). */
+export function sharedAudio() { const c = audio(); return c ? { ctx: c, out: sound.out, noise: sound.noise } : null; }
+export function isSoundOn() { return sound.on; }
 export { lineFor, genreOf };

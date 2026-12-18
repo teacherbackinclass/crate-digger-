@@ -6,8 +6,10 @@ import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
 import { findTown, weatherNow } from "./weather.js";
 import { recommend, describe, weatherGreeting } from "./moment.js";
 import { initLightsDown, lightsDown } from "./lightsdown.js";
+import { initListen, listen } from "./listen.js";
+import { feel } from "./feel.js";
 
-const VERSION = "2.10.1";
+const VERSION = "2.11.1";
 
 /* =================== State =================== */
 let records = [];
@@ -574,6 +576,8 @@ const shelf = createShelf(shelfStage, {
   hydrate: (el) => hydratePhotos(el),
   onCurrent(i) {
     const r = shelfList[i];
+    /* A light tick each time a new record reaches the middle while you flip through */
+    if (r && ui.carId && r.id !== ui.carId && ui.view === "collection") feel.tick();
     ui.carId = r ? r.id : null;
     $("scrubber").value = String(i);
     $("car-prev").disabled = i <= 0;
@@ -593,7 +597,7 @@ function focusRecord(i) {
   const r = shelfList[i]; if (!r) return;
   const same = ui.focusId === r.id;
   ui.focusId = r.id; ui.focusIndex = i;
-  if (!same) ui.inspect = 0;
+  if (!same) { ui.inspect = 0; feel.sleeve(); }
   shelf.pause(true);
   shelfStage.classList.add("focused");
   frost.hidden = false; focusBox.hidden = false;
@@ -628,14 +632,15 @@ function renderFocusDetails() {
   if (!r) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = recordDetails(r) +
-    '<div class="row"><button class="btn small go" type="button" data-open="' + r.id + '">Your copy, notes &amp; photos</button>' +
+    '<div class="row"><button class="btn small go" type="button" data-listen>Put it on</button>' +
+    '<button class="btn small" type="button" data-open="' + r.id + '">Your copy, notes &amp; photos</button>' +
     (r.url ? '<a class="btn small" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on Discogs</a>' : "") + "</div>";
 }
 frost.addEventListener("click", unfocus);
 focusBox.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.hasAttribute("data-unfocus")) { unfocus(); return; }
-  if (t.hasAttribute("data-play")) { const r = byId(ui.focusId); if (r) markPlayed(r); return; }
+  if (t.hasAttribute("data-play")) { const r = byId(ui.focusId); if (r) { markPlayed(r); listen.open(r); } return; }
   if (t.dataset.fnav) { const n = ui.focusIndex + Number(t.dataset.fnav); shelf.goTo(n); focusRecord(n); return; }
   if (t.hasAttribute("data-cycle")) { setInspect(((ui.inspect || 0) + 1) % 3, focusBox); flipped(); return; }
   if (t.closest(".insp-steps")) { setInspect(Number(t.dataset.state), focusBox); flipped(); }
@@ -646,6 +651,7 @@ focusBox.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); if (ui.focusIndex > 0) { shelf.goTo(ui.focusIndex - 1); focusRecord(ui.focusIndex - 1); } }
 });
 $("shelf-details").addEventListener("click", (e) => {
+  if (e.target.closest("[data-listen]")) { const r = byId(ui.focusId); if (r) { markPlayed(r); listen.open(r); } return; }
   const t = e.target.closest(".trk"); if (!t) return;
   $("shelf-details").querySelectorAll(".trk.on").forEach((x) => { if (x !== t) x.classList.remove("on"); });
   t.classList.toggle("on");
@@ -1381,6 +1387,7 @@ initBuddy({
     if (ui.view !== "collection") showView("collection"); else renderCollection();
   },
   onPlayed: markPlayed,
+  listen: (r) => listen.open(r),
   weather: () => weather,
   momentLine: () => (weather ? describe(weather, new Date().getHours()) : ""),
   /* "Something for right now": a record for the weather and the hour, and why */
@@ -1430,6 +1437,18 @@ initLightsDown({
   announce
 });
 $("ld-enter").addEventListener("click", () => lightsDown.enter());
+
+/* Listening mode: the turntable that opens when you put a record on */
+initListen({
+  sizeOf,
+  hue: (r) => hue(r.artist + r.title),
+  artist: displayArtist,
+  coverUrl: async (r) => (r.photoFront ? await photoUrl(r.photoFront) : r.cover || ""),
+  backUrl: async (r) => (r.photoBack ? await photoUrl(r.photoBack) : r.back || ""),
+  lightsOn: () => lightsDown.on,
+  flipSide: () => lightsDown.react("flipSide"),
+  announce
+});
 
 window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };
 boot();

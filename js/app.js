@@ -8,8 +8,9 @@ import { recommend, describe, weatherGreeting } from "./moment.js";
 import { initLightsDown, lightsDown } from "./lightsdown.js";
 import { initListen, listen } from "./listen.js";
 import { feel } from "./feel.js";
+import { initHost, host } from "./host.js";
 
-const VERSION = "2.11.1";
+const VERSION = "2.12.0";
 
 /* =================== State =================== */
 let records = [];
@@ -1399,6 +1400,7 @@ initBuddy({
   shelfIndexOf: (r) => shelfList.indexOf(r),
   soundOn: () => settings.buddySound,
   lightsDown() { if (ui.view !== "collection") showView("collection"); lightsDown.enter(); },
+  host() { if (ui.view !== "collection") showView("collection"); host.start(); },
   setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); }
 });
 
@@ -1434,6 +1436,7 @@ initLightsDown({
   setShelfZoom: (z) => shelf.setZoom(z),
   getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
   setMeta: (k, v) => db.setMeta(k, v).catch(() => {}),
+  host: () => host.start(),
   announce
 });
 $("ld-enter").addEventListener("click", () => lightsDown.enter());
@@ -1447,7 +1450,33 @@ initListen({
   backUrl: async (r) => (r.photoBack ? await photoUrl(r.photoBack) : r.back || ""),
   lightsOn: () => lightsDown.on,
   flipSide: () => lightsDown.react("flipSide"),
+  onClose: () => host.listenClosed(),
   announce
+});
+
+/* Spindle Host mode: the Curator's Route, a three-record tour of the Rack in Lights Down */
+initHost({
+  stage: shelfStage,
+  count: () => viewList().length,
+  lightsOn: () => lightsDown.on,
+  lightsDown: () => lightsDown.enter(true),
+  react: (k) => lightsDown.react(k),
+  mode: () => settings.mode,
+  setMode(m) { saveSetting("mode", m); renderCollection(); },
+  shelfList: () => shelfList.slice(),
+  shelfIndexOf: (r) => shelfList.indexOf(r),
+  index: () => shelf.index,
+  step: (n) => shelf.step(n),
+  goTo: (i) => shelf.goTo(i),
+  pause: (on) => shelf.pause(on),
+  pullOut: (i) => focusRecord(i),
+  unfocus,
+  play(r) { markPlayed(r); listen.open(r); },
+  artist: displayArtist,
+  hue: (r) => hue(r.artist + r.title),
+  art: (r) => art(r),
+  sizeVars,
+  hydrate: hydratePhotos
 });
 
 window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };

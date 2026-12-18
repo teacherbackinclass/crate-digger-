@@ -43,6 +43,13 @@ The shelf only draws the records near the screen and handles dragging and moment
 - **Lights down** (next to Rack, Stack, Covers, List, or from Spindle's menu) dims the app away and leaves only the records, full screen, in the view you were in. Nothing about the normal views changes.
 - Swipe in from either edge to change view (outside the Rack a sideways swipe anywhere works). Pinch to zoom the records in and out in any view (a trackpad pinch works on a computer); each view remembers its zoom. Tap Spindle for the whole wall of sleeves, then tap one to jump back to it. On a computer: keys 1 to 4 or [ and ], W for the wall, Esc to leave.
 - Spindle sits in his armchair in the bottom corner. Tap him for views, the wall, the how-to or **Lights up**. The first time in he shows a 3-step how-to, then stays quiet. He only moves for a First Spin (a record's first ever play, via **Put it on** on a pulled-out record) and the Flip Side (turning a sleeve to its back).
+## Curator's Route (Spindle Host mode)
+
+- Tap Spindle (or his armchair in Lights Down) and pick **Curator's Route**. He gets up, climbs onto the Rack in Lights Down and hosts a three-record tour: a **warm up** (something gentle you know), a **detour** (another genre and decade, ideally one that hasn't had a turn lately) and a **closer** (a thread back to the warm up: same style, genre or decade, settling down rather than winding up).
+- Between stops he walks along the top of the rack and it pans under his feet, one sleeve per stride. At each stop he pulls the record out and reads a few lines of liner notes: why it's there, how far we came, and something about the record itself.
+- **Keep it** or **Swap it**. A swap sends him off for another record for the same spot. Nothing plays during the walk.
+- Once all three are kept he takes you to his **listening room**: the three sleeves stand on a shelf in order, with a turntable and his armchair. **Put it on** plays them in order through Listening mode; when you lift the needle he loads the next one. Tap a sleeve on the stand to jump to it. After the closer he sits back down, and you can start another route (never the same three twice running). The ✕ or Esc ends the tour at any point.
+
 ## Development
 
 No build step. Serve the folder over http and open it:

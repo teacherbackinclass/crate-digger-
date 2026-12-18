@@ -440,6 +440,7 @@ async function menu(aside) {
     api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
     api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
     api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
+    api.count() >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "hot", hint: "I'll host 3 records" } : null,
     { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, sleeves, needle" },
     { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
   ]);
@@ -463,6 +464,12 @@ async function menu(aside) {
     await speak("<p>" + esc(pick(["Alright. Just you and the records.", "Dimming it. I'll grab the chair.", "Lights down. I'll be in the corner."])) + "</p>", null, 1500);
     await stickBack();
     api.lightsDown();
+    return;
+  }
+  if (choice === "host") {
+    await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
+    await stickBack();
+    api.host();
     return;
   }
   if (choice === "sound") {

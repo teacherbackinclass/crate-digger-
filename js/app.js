@@ -1473,6 +1473,7 @@ initHost({
   unfocus,
   play(r) { markPlayed(r); listen.open(r); },
   artist: displayArtist,
+  hue: (r) => hue(r.artist + r.title),
   art: (r) => art(r),
   sizeVars,
   hydrate: hydratePhotos

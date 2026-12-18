@@ -47,7 +47,8 @@ The shelf only draws the records near the screen and handles dragging and moment
 
 - Tap Spindle (or his armchair in Lights Down) and pick **Curator's Route**. He gets up, climbs onto the Rack in Lights Down and hosts a three-record tour: a **warm up** (something gentle you know), a **detour** (another genre and decade, ideally one that hasn't had a turn lately) and a **closer** (a thread back to the warm up: same style, genre or decade, settling down rather than winding up).
 - Between stops he walks along the top of the rack and it pans under his feet, one sleeve per stride. At each stop he pulls the record out and reads a few lines of liner notes: why it's there, how far we came, and something about the record itself.
-- **Put it on** opens Listening mode; when you lift the needle the route carries on where it was. The ✕ or Esc ends the tour and he goes back to his chair. The wrap-up offers another route (never the same three twice running).
+- **Keep it** or **Swap it**. A swap sends him off for another record for the same spot. Nothing plays during the walk.
+- Once all three are kept he takes you to his **listening room**: the three sleeves stand on a shelf in order, with a turntable and his armchair. **Put it on** plays them in order through Listening mode; when you lift the needle he loads the next one. Tap a sleeve on the stand to jump to it. After the closer he sits back down, and you can start another route (never the same three twice running). The ✕ or Esc ends the tour at any point.
 
 ## Development
 

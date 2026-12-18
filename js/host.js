@@ -2,7 +2,8 @@
    Spindle gets out of his armchair and hosts a short tour of the Rack in Lights Down. Instead of
    alphabetical or random, he picks a three-record arc (a warm up, a detour, a closer), walks along the
    top of the rack from one record to the next while the rack pans under him, pulls each one out and
-   reads you a few lines of liner notes. Put any of them on along the way; the route waits for you.
+   reads you a few lines of liner notes. Keep it or swap it. Nothing plays during the walk: once all three
+   are kept he takes you to his listening room, puts them on a stand in order and plays them there.
    Everything about the app goes through `api`, handed over by app.js. Lighting and outfits come later. */
 
 import { feel } from "./feel.js";
@@ -14,15 +15,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 let api = null;
-const st = { on: false, gen: 0, route: null, stop: -1, last: new Set(), played: new Set(), listening: false };
+const st = { on: false, gen: 0, kept: [], stop: -1, last: new Set(), listening: false, inRoom: false, at: 0, done: new Set() };
 class Ended extends Error {}
 
 /* ---------- The pieces, added once at the end of the page ---------- */
 document.body.insertAdjacentHTML("beforeend",
   '<div class="buddy hs-walker" id="hs-walker" hidden><div class="buddy-shadow"></div><div class="buddy-flip"><div class="buddy-body" id="hs-body"></div></div></div>' +
+  '<div class="hs-room" id="hs-room" aria-label="Spindle\'s listening room" hidden></div>' +
   '<div class="hs-note" id="hs-note" role="dialog" aria-live="polite" aria-label="Curator\'s Route" hidden></div>');
 const $ = (id) => document.getElementById(id);
-const walker = $("hs-walker"), wbody = $("hs-body"), note = $("hs-note");
+const walker = $("hs-walker"), wbody = $("hs-body"), note = $("hs-note"), room = $("hs-room");
 
 /* ---------- Abort: the ✕ or Lights up ends the tour from anywhere ---------- */
 function alive(g) { if (!st.on || g !== st.gen) throw new Ended(); }
@@ -103,16 +105,23 @@ function choose(pool, score) {
   const ranked = pool.map((r) => ({ r, s: score(r) + Math.random() * 1.2 })).sort((a, b) => b.s - a.s);
   return ranked.length ? pick(ranked.slice(0, Math.min(3, ranked.length))).r : null;
 }
-function planRoute(list) {
-  const pos = new Map(list.map((r, i) => [r, i]));
+/* One stop at a time, so a swap only redoes that stop and the next ones follow from what you kept.
+   `kept` is the stops already chosen; `no` holds records you swapped away from this stop. */
+function pickFor(i, kept, list, no) {
+  const pos = new Map(list.map((r, k) => [r, k]));
   const fresh = (r) => (st.last.has(r.id) ? -4 : 0);
   const hour = new Date().getHours(), late = hour >= 21 || hour < 5;
+  const taken = (r) => kept.some((k) => k.r === r);
+  let pool = list.filter((r) => r.title && !no.has(r.id) && !taken(r) && !kept.some((k) => k.r.artist === r.artist));
+  if (!pool.length) pool = list.filter((r) => !no.has(r.id) && !taken(r));
+  if (!pool.length) return null;
+  const warm = kept[0] && kept[0].r, detour = kept[1] && kept[1].r;
 
   /* Warm up: something gentle you already know. */
-  const warm = choose(list, (r) => fresh(r) - Math.max(0, energy(r) - 2.4) * 1.6 + ((r.plays || 0) > 0 ? 1 : 0) + (r.title ? 0 : -9));
+  if (i === 0) return { r: choose(pool, (r) => fresh(r) - Math.max(0, energy(r) - 2.4) * 1.6 + ((r.plays || 0) > 0 ? 1 : 0)), role: ROLES[0] };
 
   /* The detour: somewhere else entirely. Another genre, another decade, ideally one that hasn't had a turn lately, and a walk away on the rack. */
-  const detour = choose(list.filter((r) => r !== warm && r.artist !== warm.artist), (r) => {
+  if (i === 1) return { role: ROLES[1], r: choose(pool, (r) => {
     let s = fresh(r);
     if (genre(r) !== genre(warm)) s += 3;
     const gap = yearOf(r) && yearOf(warm) ? Math.abs(yearOf(r) - yearOf(warm)) : 0;
@@ -121,11 +130,10 @@ function planRoute(list) {
     if (Math.abs(energy(r) - energy(warm)) >= 1) s += 1;
     if (Math.abs(pos.get(r) - pos.get(warm)) >= 4) s += 1;
     return s;
-  });
+  }) };
 
   /* The closer: a thread back to where we started (a style, a genre or a decade), settling down rather than winding up. */
-  let thread = null;
-  const closer = choose(list.filter((r) => r !== warm && r !== detour && r.artist !== warm.artist && r.artist !== detour.artist), (r) => {
+  const r = choose(pool, (r) => {
     let s = fresh(r);
     if (styleOf(r) && (r.styles || []).some((x) => (warm.styles || []).includes(x))) s += 3;
     else if (genre(r) === genre(warm)) s += 2;
@@ -135,26 +143,28 @@ function planRoute(list) {
     if (Math.abs(pos.get(r) - pos.get(detour)) >= 3) s += 0.6;
     return s;
   });
-  if (closer) {
-    const shared = (closer.styles || []).find((x) => (warm.styles || []).includes(x));
-    if (shared) thread = { kind: "style", value: shared };
-    else if (genre(closer) && genre(closer) === genre(warm)) thread = { kind: "genre", value: genre(closer) };
-    else if (yearOf(closer) && yearOf(warm) && Math.floor(yearOf(closer) / 10) === Math.floor(yearOf(warm) / 10)) thread = { kind: "decade", value: Math.floor(yearOf(warm) / 10) * 10 };
-  }
-  return [warm, detour, closer].filter(Boolean).map((r, i) => ({ r, role: ROLES[i], thread: i === 2 ? thread : null }));
+  let thread = null;
+  const shared = (r.styles || []).find((x) => (warm.styles || []).includes(x));
+  if (shared) thread = { kind: "style", value: shared };
+  else if (genre(r) && genre(r) === genre(warm)) thread = { kind: "genre", value: genre(r) };
+  else if (yearOf(r) && yearOf(warm) && Math.floor(yearOf(r) / 10) === Math.floor(yearOf(warm) / 10)) thread = { kind: "decade", value: Math.floor(yearOf(warm) / 10) * 10 };
+  return { r, role: ROLES[2], thread };
 }
 
 /* ---------- What he says: liner notes, in his voice ---------- */
 const ROLES = [
-  { key: "warm", name: "Warm up", next: "On to the detour" },
-  { key: "detour", name: "The detour", next: "On to the closer" },
-  { key: "closer", name: "The closer", next: "Wrap it up" }
+  { key: "warm", name: "Warm up", keep: "Keep it" },
+  { key: "detour", name: "The detour", keep: "Keep it" },
+  { key: "closer", name: "The closer", keep: "Keep it, that's the set" }
 ];
 const OPEN = {
   warm: ["We'll start easy.", "Start here. Nothing loud yet.", "Ease in with this one. Let the room settle.", "First, something that doesn't ask much of you."],
   detour: ["Now a left turn.", "Detour. Trust me on this one.", "Off the main road for a bit.", "This is where the route earns its name."],
   closer: ["And to close.", "Bring it home with this.", "Last stop. This is the one I'd end on.", "The closer. Every route needs a way out."]
 };
+/* After a swap: he doesn't sulk, but he does notice. */
+const SWAPPED = ["Alright. Try this instead.", "Second opinion, then.", "Fine. This one's better anyway.", "Noted. How about this.", "Different road. Same idea."];
+const SWAP_SAY = ["Fair. Let me look again.", "Not that one. Hang on.", "Your rack, your call. Back in a sec.", "Right. Plan B."];
 const STYLE_NOTES = {
   "Hard Bop": "Bebop with the church left in. Keep an ear on the piano behind the solos.",
   "Cool Jazz": "Nobody in a hurry. The space between the notes is doing half the work.",
@@ -291,7 +301,6 @@ async function start() {
   if (st.on) return;
   const enough = api.count() >= 3;
   st.on = true; const g = ++st.gen;
-  st.played = new Set();
   document.body.classList.add("hosting");
   try {
     if (!api.lightsOn()) await api.lightsDown();
@@ -320,44 +329,58 @@ async function start() {
       await ask(g);
       return end();
     }
-    const list = api.shelfList();
-    st.route = planRoute(list);
     const hour = new Date().getHours();
     const when = hour < 5 || hour >= 22 ? "Late one." : hour < 12 ? "Morning route." : hour < 17 ? "Afternoon route." : "Evening route.";
     showNote('<p class="hs-eye">Curator\'s Route</p><h3>Three records, in order</h3>' + routeDots(-1) +
-      "<p>" + esc(when) + " I've picked a warm up, a detour and a closer from your rack. I'll walk, you listen. Put any of them on when it feels right.</p>",
+      "<p>" + esc(when) + " I'll walk the rack and pull out a warm up, a detour and a closer. Keep the ones you like, swap the ones you don't. Then we go to my listening room and put them on.</p>",
       [{ act: "go", label: "Lead the way", cls: "go" }, { act: "end", label: "Not now" }]);
     { const p = perchSpot(); await hop(p.x, p.y, g, 520, 50); }
     pose("idle", "point"); face(false);
     if ((await ask(g)) !== "go") return end();
     await hideNote();
-    await runRoute(g, 0);
+    await runRoute(g);
   } catch (e) {
     if (!(e instanceof Ended)) { console.error(e); end(); }
   }
 }
 
-async function runRoute(g, from) {
-  for (let i = from; i < st.route.length; i++) {
+/* Three stops. At each one you keep his pick or send him off for another. Nothing plays until the set is done. */
+async function runRoute(g) {
+  st.kept = [];
+  const list = api.shelfList();
+  for (let i = 0; i < 3; i++) {
     st.stop = i;
-    const stop = st.route[i], prev = st.route[i - 1];
-    const target = api.shelfIndexOf(stop.r);
-    if (target < 0) continue;
-    const steps = target - api.index();
-    await walkTo(target, g);
-    await present(stop, prev, steps, g);
-    let act;
+    const no = new Set();
+    let swaps = 0;
     for (;;) {
-      act = await ask(g);
-      if (act !== "play") break;
-      await play(stop.r, g);
+      let stop = pickFor(i, st.kept, list, no);
+      if (!stop) { no.clear(); stop = pickFor(i, st.kept, list, no); swaps = -1; }
+      const target = api.shelfIndexOf(stop.r);
+      const steps = target - api.index();
+      await walkTo(target, g);
+      await present(stop, st.kept[i - 1], steps, swaps, g);
+      const act = await ask(g);
+      if (act === "keep") { st.kept.push(stop); feel.sleeve(); break; }
+      /* Swap it: he puts it back and goes looking again */
+      no.add(stop.r.id);
+      swaps = Math.max(1, swaps + 1);
+      await hideNote();
+      api.unfocus(); api.pause(true);
+      surfY = null;
+      await hop(midX(), onRack(midX(), true), g, 520, 70);
+      mood("think");
+      showNote('<p class="hs-eye">Stop ' + (i + 1) + " of 3 · " + esc(ROLES[i].name) + "</p><p>" + esc(pick(SWAP_SAY)) + "</p>");
+      await sleep(1100, g);
+      mood(null);
+      await hideNote();
     }
-    if (act === "end") return end();
     await hideNote();
     api.unfocus(); api.pause(true);
-    await sleep(250, g);
+    await sleep(200, g);
   }
-  return wrapUp(g);
+  st.kept.forEach((s) => st.last.add(s.r.id));
+  if (st.last.size > 9) st.last = new Set([...st.last].slice(-9));
+  return enterRoom(g);
 }
 
 /* He walks toward the next record and the rack pans under his feet, one sleeve per stride. */
@@ -390,7 +413,7 @@ async function walkTo(target, g) {
   pose("idle");
 }
 
-async function present(stop, prev, steps, g) {
+async function present(stop, prev, steps, swaps, g) {
   const r = stop.r;
   /* Crouch, pull it out of the rack, then hop down onto the card to talk about it. */
   mood("look-down"); pose("crouch");
@@ -398,7 +421,7 @@ async function present(stop, prev, steps, g) {
   api.pullOut(api.shelfIndexOf(r));
   mood(null);
   const i = st.stop;
-  const lines = [pick(OPEN[stop.role.key])];
+  const lines = [swaps > 0 ? pick(SWAPPED) : swaps < 0 ? "That's every one I'd put here. Round again." : pick(OPEN[stop.role.key])];
   if (prev) lines.push(bridge(stop, prev, steps));
   const facts = factLines(r);
   const by = [api.artist(r), r.year, styleOf(r) || genre(r)].filter(Boolean).map(esc).join(" · ");
@@ -406,63 +429,157 @@ async function present(stop, prev, steps, g) {
     '<p class="hs-eye">Stop ' + (i + 1) + " of 3 · " + esc(stop.role.name) + "</p>" +
     "<h3>" + esc(r.title || "Untitled") + '</h3><p class="hs-by">' + by + "</p>" +
     '<div class="hs-liner">' + [lines.join(" "), ...facts].map((p) => "<p>" + esc(p) + "</p>").join("") + "</div>",
-    buttons(stop));
+    [{ act: "keep", label: stop.role.keep, cls: "go" }, { act: "swap", label: "Swap it", cls: "cool" }]);
   await sleep(40, g);
   const p = perchSpot();
   await hop(p.x, p.y, g, 520, 50);
   pose("idle", "point"); face(false);
 }
-function buttons(stop) {
-  const again = st.played.has(stop.r.id);
-  return [
-    { act: "play", label: again ? "Spin it again" : "Put it on", cls: "go" },
-    { act: "next", label: stop.role.next + " ›", cls: "cool" }
-  ];
-}
 
-/* Put it on: Listening mode takes the screen. When it closes, the route picks up where it was. */
+/* ---------- The listening room ----------
+   The rack goes dark and he leads you through to his room: a stand on the wall with the three sleeves
+   in order, a turntable on a low cabinet, and his armchair. Put it on plays them in order through
+   Listening mode; between records he swaps the sleeve on the platter for the next one on the stand. */
+function buildRoom() {
+  const chairSvg = document.querySelector("#ld-chair svg");
+  room.innerHTML =
+    '<div class="hs-wall"><span class="hs-sign">Listening room</span></div>' +
+    '<div class="hs-stand"><ol class="hs-slots">' + st.kept.map((s, k) =>
+      '<li><button class="hs-slot empty" type="button" data-slot="' + k + '" aria-label="' + esc(s.role.name + ": " + api.artist(s.r) + ", " + (s.r.title || "")) + '">' +
+      '<span class="hs-sleeve" style="' + api.sizeVars(s.r) + '">' + api.art(s.r) + '</span><b>' + esc(s.role.name.replace(/^The /, "")) + '</b><i class="hs-tick" aria-hidden="true">✓</i></button></li>').join("") +
+    '</ol><div class="hs-ledge"></div></div>' +
+    '<div class="hs-floor"></div>' +
+    '<div class="hs-cabinet"><div class="hs-deck"><div class="hs-platter"><div class="hs-disc"><i></i></div></div><div class="hs-tonearm"></div></div></div>' +
+    '<div class="hs-seat">' + (chairSvg ? chairSvg.outerHTML : "") + "</div>";
+  api.hydrate(room);
+}
+const slotEl = (k) => room.querySelector('[data-slot="' + k + '"]');
+function slotSpot(k) {
+  const r = slotEl(k).getBoundingClientRect();
+  return { x: r.left + r.width / 2 - bw() / 2, y: r.top - bh() * 0.55 };
+}
+function deckSpot() {
+  /* On the floor, just left of the cabinet */
+  const r = room.querySelector(".hs-cabinet").getBoundingClientRect();
+  return { x: Math.max(6, r.left - bw() * 0.95), y: r.bottom + 10 - bh() };
+}
+function roomNote(k, line) {
+  const s = st.kept[k];
+  const by = [api.artist(s.r), s.r.year].filter(Boolean).map(esc).join(" · ");
+  showNote('<p class="hs-eye">Listening room · ' + (k + 1) + " of 3 · " + esc(s.role.name) + "</p>" +
+    "<h3>" + esc(s.r.title || "Untitled") + '</h3><p class="hs-by">' + by + "</p>" + (line ? "<p>" + esc(line) + "</p>" : ""),
+    [{ act: "play", label: "Put it on", cls: "go" }, { act: "end", label: "Back to the rack" }]);
+}
+/* What he says while he loads the next record */
+const NEXT_LINE = {
+  1: ["Warm up's done. Now the detour. Trust me.", "Sleeve back on the stand. Detour next.", "Good start. Now somewhere else entirely."],
+  2: ["Detour's done. Bring it home.", "Closer next. This is the one I'd end on.", "Back on the stand. One more."]
+};
+async function enterRoom(g) {
+  st.inRoom = true; st.at = 0; st.done = new Set();
+  /* Lights off on the rack, and through the door */
+  mood("happy");
+  room.hidden = false; buildRoom();
+  room.classList.remove("in"); void room.offsetWidth; room.classList.add("in");
+  place(-bw() - 10, innerHeight * 0.4);
+  face(false); pose("run");
+  await sleep(450, g);
+  /* He puts the three sleeves up on the stand, one by one */
+  for (let k = 0; k < 3; k++) {
+    const p = slotSpot(k);
+    await hop(p.x, p.y, g, k ? 420 : 600, 50);
+    pose("idle", "point");
+    slotEl(k).classList.remove("empty"); slotEl(k).classList.add("placed");
+    feel.sleeve();
+    await sleep(320, g);
+  }
+  mood(null);
+  setCurrent(0);
+  roomNote(0, pick(["That's the set. Warm up first, then we'll see.", "All three on the stand. In this order, mind.", "There they are. Same order you kept them in."]));
+  await goDeck(g);
+  return roomLoop(g);
+}
+async function goDeck(g) {
+  const p = deckSpot();
+  await hop(p.x, p.y, g, 480, 40);
+  pose("idle"); face(false);
+}
+function setCurrent(k) {
+  st.at = k;
+  room.querySelectorAll(".hs-slot").forEach((b, i) => b.classList.toggle("on", i === k));
+  const disc = room.querySelector(".hs-disc");
+  if (disc) disc.style.setProperty("--hue", api.hue(st.kept[k].r));
+}
+async function roomLoop(g) {
+  for (;;) {
+    const act = await ask(g);
+    if (act === "end") return end();
+    if (act && act.startsWith("slot")) {
+      /* Tapped a sleeve on the stand: that one's next */
+      const k = Number(act.slice(4));
+      setCurrent(k);
+      roomNote(k, st.done.has(st.kept[k].r.id) ? "Again? Fair enough." : "Skipping ahead. Allowed.");
+      continue;
+    }
+    if (act === "again") {
+      /* Another route: back out to the rack */
+      await hideNote();
+      await leaveRoom();
+      return runRoute(g);
+    }
+    if (act !== "play") continue;
+    const k = st.at, r = st.kept[k].r;
+    await hideNote();
+    /* The sleeve comes off the stand and the record goes on the deck */
+    slotEl(k).classList.add("out");
+    room.classList.add("spinning");
+    feel.land();
+    await sleep(500, g);
+    await play(r, g);
+    slotEl(k).classList.remove("out"); slotEl(k).classList.add("played");
+    room.classList.remove("spinning");
+    st.done.add(r.id);
+    const next = [0, 1, 2].find((x) => !st.done.has(st.kept[x].r.id) && x > k) ?? [0, 1, 2].find((x) => !st.done.has(st.kept[x].r.id));
+    if (next == null) { await finale(g); continue; }
+    setCurrent(next);
+    roomNote(next, pick(NEXT_LINE[next] || ["Next one."]));
+    await goDeck(g);
+  }
+}
+/* Put it on: Listening mode takes the screen. When it closes, he carries on in the room. */
 async function play(r, g) {
   st.listening = true;
-  await hideNote();
   walker.hidden = true;
   api.play(r);
-  st.played.add(r.id);
   await new Promise((res) => { st.resume = res; });
   st.listening = false;
   alive(g);
   walker.hidden = false;
-  const stop = st.route[st.stop];
-  showNote(routeDots(st.stop) + '<p class="hs-eye">Stop ' + (st.stop + 1) + " of 3 · " + esc(stop.role.name) + "</p>" +
-    "<h3>" + esc(r.title || "Untitled") + "</h3><p>" + esc(pick(["Back on the route.", "Good. Where were we.", "That's how it's meant to sound.", "Right. Onward, when you're ready."])) + "</p>",
-    buttons(stop));
-  const p = perchSpot(); place(p.x, p.y); pose("idle", "point");
 }
-
-async function wrapUp(g) {
-  st.stop = -1;
+async function finale(g) {
+  /* All three played: he sits back down in his own chair, and the set's done. */
+  const seat = room.querySelector(".hs-seat");
+  const r = seat.getBoundingClientRect();
+  await hop(r.left + r.width / 2 - bw() / 2, r.top, g, 560, 60);
+  walker.hidden = true;
+  seat.classList.add("sat");
+  showNote('<p class="hs-eye">Curator\'s Route</p><h3>That\'s the set</h3>' + routeDots(3) +
+    "<p>" + esc(pick(["Warm up, detour, closer. That's a side of a mixtape.", "Three records, start to finish. That's a proper listen.", "Same crate, different road. Good one."])) + "</p>",
+    [{ act: "again", label: "Another route", cls: "go" }, { act: "end", label: "Back to the rack" }]);
+}
+async function leaveRoom() {
+  st.inRoom = false;
+  room.classList.remove("in"); room.classList.add("leave");
+  walker.hidden = false;
+  await new Promise((r) => setTimeout(r, reduced ? 0 : 320));
+  room.hidden = true; room.classList.remove("leave", "spinning"); room.innerHTML = "";
   surfY = null;
-  await hop(midX(), onRack(midX(), true), g, 560, 70);
-  mood("happy");
-  const played = st.route.filter((s) => st.played.has(s.r.id)).length;
-  const sign = played === 3 ? "All three on the platter. That's a proper listen."
-    : played ? "You put on " + words(played) + " of them. The rest will keep."
-    : pick(["Warm up, detour, closer. That's a side of a mixtape.", "Three records. Only one of them was safe.", "That's the route. Same crate, different road."]);
-  showNote('<p class="hs-eye">Curator\'s Route</p><h3>That\'s the route</h3>' +
-    '<ol class="hs-recap">' + st.route.map((s) => '<li data-id="' + esc(s.r.id) + '"><span class="hs-sleeve" style="' + api.sizeVars(s.r) + '">' + api.art(s.r) + "</span><b>" + esc(s.role.name.replace(/^The /, "")) + "</b><span>" + esc(s.r.title || "") + "</span></li>").join("") + "</ol>" +
-    "<p>" + esc(sign) + "</p>",
-    [{ act: "again", label: "Another route", cls: "go" }, { act: "end", label: "Back to the chair" }]);
-  api.hydrate(note);
-  const p = perchSpot(); await hop(p.x, p.y, g, 520, 50);
-  pose("idle"); mood(null);
-  st.route.forEach((s) => st.last.add(s.r.id));
-  if (st.last.size > 9) st.last = new Set([...st.last].slice(-9));
-  const act = await ask(g);
-  if (act !== "again") return end();
-  await hideNote();
-  st.route = planRoute(api.shelfList());
-  st.played = new Set();
-  return runRoute(g, 0);
+  place(midX(), onRack(midX(), true));
 }
+room.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-slot]"); if (!b || !st.inRoom || st.listening) return;
+  if (answer) { const a = answer; answer = null; a("slot" + b.dataset.slot); }
+});
 
 /* Back to the armchair */
 async function end() {
@@ -472,6 +589,7 @@ async function end() {
   if (answer) { const a = answer; answer = null; a("end"); }
   if (st.resume) { const r = st.resume; st.resume = null; r(); }
   await hideNote();
+  if (st.inRoom || !room.hidden) await leaveRoom();
   api.unfocus();
   api.pause(false);
   const chair = document.getElementById("ld-chair");
@@ -504,7 +622,7 @@ addEventListener("keydown", (e) => {
   if (!st.on || st.listening) return;
   if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); end(); }
 }, true);
-addEventListener("resize", () => { if (st.on && !note.hidden && walker.classList.contains("point")) { const p = perchSpot(); place(p.x, p.y); } });
+addEventListener("resize", () => { if (st.on && !st.inRoom && !note.hidden && walker.classList.contains("point")) { const p = perchSpot(); place(p.x, p.y); } });
 
 /* ---------- Hooking up ---------- */
 export function initHost(a) { api = a; }

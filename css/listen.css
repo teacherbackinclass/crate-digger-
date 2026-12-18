@@ -1,0 +1,167 @@
+/* Listening mode: the turntable after "Put it on". Same palette, outlines and sticker shadows as the
+   rest of the app. The deck is drawn in "deck units": 1cqw = 1/100 of the deck's width. */
+html.ls-open, html.ls-open body { overflow: hidden; }
+
+.ls {
+  position: fixed; inset: 0; z-index: 4300; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  background: var(--bg); color: var(--cream);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 110px) max(16px, env(safe-area-inset-left, 0px));
+  opacity: 0; transition: opacity .32s ease;
+}
+.ls.in { opacity: 1; }
+.ls.out { opacity: 0; }
+/* A warm lamp somewhere above the deck */
+.ls-glow { position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 45% at 45% 30%, rgba(245,183,0,.16), transparent 70%), radial-gradient(80% 60% at 50% 110%, rgba(240,68,127,.10), transparent 70%); }
+/* In Lights Down the room is darker and the lamp lower */
+.ls.ld { background: #0b0510; }
+.ls.ld .ls-glow { background: radial-gradient(55% 40% at 45% 32%, rgba(245,183,0,.10), transparent 70%); }
+
+.ls-in { position: relative; max-width: 980px; margin: 0 auto; display: grid; gap: 18px; justify-items: center; }
+.ls-top { width: 100%; max-width: 520px; display: flex; align-items: flex-start; gap: 12px; }
+.ls-now { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ls-k { font-family: var(--font-mono); font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mustard); }
+.ls-now b { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.5rem, 6vw, 2.1rem); line-height: 1.05; overflow-wrap: anywhere; }
+.ls-now span:last-child { color: var(--muted); font-weight: 600; }
+.ls-x { all: unset; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cream); color: var(--ink); border: 3px solid var(--line); font-weight: 800; box-shadow: 0 3px 0 var(--line); }
+.ls-x:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+.ls.ld .ls-x { background: transparent; color: var(--cream); border-color: rgba(255,241,214,.4); box-shadow: none; }
+
+/* ---------- The deck ---------- */
+.ls-deck { position: relative; width: min(100%, 480px, calc((100dvh - 330px) * 1.25)); min-width: 260px; aspect-ratio: 100 / 80; container-type: inline-size; }
+.ls-plinth { position: absolute; inset: 0; border-radius: 4cqw; border: .8cqw solid var(--line);
+  background:
+    repeating-linear-gradient(92deg, rgba(0,0,0,.0) 0 1.6cqw, rgba(0,0,0,.08) 1.6cqw 2cqw, rgba(255,255,255,.03) 2cqw 3.4cqw),
+    linear-gradient(160deg, #8a4b2a, #5d2f1a 60%, #4a2414);
+  box-shadow: 1.4cqw 1.6cqw 0 var(--mustard), inset 0 .6cqw 0 rgba(255,241,214,.14); }
+.ls.ld .ls-plinth { box-shadow: 1.2cqw 1.4cqw 0 rgba(245,183,0,.35), inset 0 .6cqw 0 rgba(255,241,214,.08); }
+.ls-platter { position: absolute; left: 5cqw; top: 5cqw; width: 70cqw; height: 70cqw; border-radius: 50%; border: .6cqw solid var(--line);
+  /* the silver rim with its strobe dots */
+  background: repeating-conic-gradient(from 0deg, #d9d2c6 0 2deg, #9b948a 2deg 4deg); box-shadow: 0 1cqw 0 rgba(13,5,17,.5); }
+.ls-mat { position: absolute; inset: 1.6cqw; border-radius: 50%; background: radial-gradient(circle, #2b2230, #18111c 70%); border: .4cqw solid var(--line); }
+.ls-pin { position: absolute; left: 39.1cqw; top: 39.1cqw; width: 1.8cqw; height: 1.8cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #b9b1a5 60%, #6d665d); border: .25cqw solid var(--line); z-index: 4; }
+
+/* The record: sized to its real diameter (--k: 1 for 12", .83 for 10", .57 for 7") */
+.ls-rec { position: absolute; z-index: 3; --d: calc(62cqw * var(--k, 1));
+  left: calc(40cqw - var(--d) / 2); top: calc(40cqw - var(--d) / 2); width: var(--d); height: var(--d); border-radius: 50%;
+  transform: translateY(-5cqw) scale(1.08); opacity: 0;
+  transition: transform .42s cubic-bezier(.5,0,.6,1.4), opacity .2s; }
+.ls.landed .ls-rec { transform: none; opacity: 1; filter: drop-shadow(0 .6cqw .4cqw rgba(0,0,0,.45)); }
+.ls-spin { position: absolute; inset: 0; border-radius: 50%; }
+.ls.spinning .ls-spin { animation: lsspin var(--rev, 1.8s) linear infinite; }
+@keyframes lsspin { to { transform: rotate(360deg); } }
+.ls-vinyl { position: absolute; inset: 0; border-radius: 50%; border: .4cqw solid #050207;
+  background:
+    repeating-radial-gradient(circle, rgba(255,255,255,.045) 0 .25cqw, rgba(0,0,0,.18) .25cqw .5cqw),
+    radial-gradient(circle, transparent 38%, rgba(0,0,0,.35) 39%, transparent 41%, transparent 96%, rgba(255,255,255,.1) 97%),
+    var(--vc, #120818); }
+.ls-label { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; overflow: hidden;
+  background-color: var(--hue, var(--tangerine)); background-size: cover; background-position: center; border: .35cqw solid rgba(13,5,17,.7);
+  box-shadow: inset 0 0 0 .8cqw rgba(255,241,214,.12); }
+.ls-side-mark { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); font-family: var(--font-display); font-size: calc(4.4cqw * var(--k, 1));
+  color: var(--cream); text-shadow: 0 0 .5cqw #000, 0 0 .2cqw #000; line-height: 1; }
+/* Light on the grooves stays put while the record turns under it */
+.ls-sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,.16) 12%, transparent 18% 50%, rgba(255,255,255,.12) 62%, transparent 68%);
+  -webkit-mask: radial-gradient(circle, transparent 20%, #000 21%); mask: radial-gradient(circle, transparent 20%, #000 21%); }
+/* Turning it over: up off the platter, over, and back down */
+.ls.flipping .ls-rec { animation: lsflip .76s cubic-bezier(.45,0,.55,1); }
+@keyframes lsflip {
+  0% { transform: none; }
+  50% { transform: translateY(-7cqw) scale(1.1) rotateY(90deg); }
+  50.01% { transform: translateY(-7cqw) scale(1.1) rotateY(-90deg); }
+  100% { transform: none; }
+}
+
+/* The sleeve it came out of slides away as the record drops */
+.ls-sleeve { position: absolute; z-index: 5; --d: calc(64cqw * var(--k, 1)); left: calc(40cqw - var(--d) / 2); top: calc(40cqw - var(--d) / 2); width: var(--d); height: var(--d);
+  border-radius: 1cqw; border: .6cqw solid var(--line); background-color: var(--hue, var(--tangerine)); background-size: cover; background-position: center;
+  box-shadow: 1cqw 1.2cqw 0 rgba(13,5,17,.55); transform: translateY(-5cqw); transition: transform .55s cubic-bezier(.5,0,.3,1), opacity .4s .15s; }
+.ls.landed .ls-sleeve { transform: translate(70cqw, -30cqw) rotate(14deg); opacity: 0; }
+
+/* Speed and the start light */
+.ls-speed { position: absolute; left: 4cqw; bottom: 3.4cqw; display: flex; gap: 1.2cqw; z-index: 4; }
+.ls-speed span { font-family: var(--font-mono); font-weight: 700; font-size: 2.6cqw; padding: .5cqw 1.4cqw; border-radius: 1cqw; border: .35cqw solid var(--line); background: #d9d2c6; color: var(--ink); }
+.ls-speed[data-rpm="33"] span[data-rpm="33"], .ls-speed[data-rpm="45"] span[data-rpm="45"] { background: var(--mustard); }
+.ls-lamp { position: absolute; right: 5cqw; bottom: 4cqw; width: 2.6cqw; height: 2.6cqw; border-radius: 50%; border: .35cqw solid var(--line); background: #5a1f22; z-index: 4; transition: background .3s, box-shadow .3s; }
+.ls.spinning .ls-lamp { background: #ff5a3c; box-shadow: 0 0 2cqw #ff5a3c; }
+
+/* The tonearm: drawn hanging down from its pivot and turned in by --a */
+.ls-base { position: absolute; left: 80cqw; top: 7cqw; width: 12cqw; height: 12cqw; border-radius: 50%; z-index: 6;
+  background: radial-gradient(circle at 40% 35%, #f3ede2, #a39a8d 70%); border: .6cqw solid var(--line); }
+.ls-arm { position: absolute; z-index: 7; left: 86cqw; top: 13cqw; width: 0; height: 49cqw; --a: 0deg;
+  transform: rotate(var(--a)); transform-origin: 0 0; transition-property: transform, filter; transition-timing-function: cubic-bezier(.4,0,.3,1);
+  filter: drop-shadow(.4cqw .5cqw 0 rgba(13,5,17,.45)); }
+.ls-arm.up { filter: drop-shadow(1.4cqw 2cqw .4cqw rgba(13,5,17,.4)); }
+.ls-tube { position: absolute; left: -1cqw; top: 0; width: 2cqw; height: 44cqw; border-radius: 1cqw; border: .35cqw solid var(--line);
+  background: linear-gradient(90deg, #8f877b, #f6f0e6 45%, #b7afa2); }
+.ls-weight { position: absolute; left: -3cqw; top: -8cqw; width: 6cqw; height: 6.5cqw; border-radius: 1.2cqw; border: .45cqw solid var(--line);
+  background: linear-gradient(90deg, #2c2430, #5b4f60 45%, #2c2430); }
+.ls-head { position: absolute; left: -3.2cqw; top: 42cqw; width: 5.2cqw; height: 8cqw; border-radius: 1cqw .6cqw 1.6cqw 1.6cqw; border: .45cqw solid var(--line);
+  background: linear-gradient(180deg, var(--magenta) 0 55%, #1b1220 55%); transform: rotate(18deg); transform-origin: 60% 0; }
+.ls-arm.up .ls-tube, .ls-arm.up .ls-head { transform-origin: 50% 0; }
+.ls-arm.up .ls-head { transform: rotate(18deg) translateY(-.6cqw) scale(1.06); }
+
+/* ---------- Sides, time and the track list ---------- */
+.ls-panel { width: 100%; max-width: 520px; display: grid; gap: 12px; }
+.ls-sidebar { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.ls-sides { display: flex; border: 3px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 0 var(--line); }
+.ls-sides button { all: unset; cursor: pointer; padding: 7px 14px; font-weight: 800; font-size: .92rem; background: var(--cream); color: var(--ink); }
+.ls-sides button + button { border-left: 2px solid var(--line); }
+.ls-sides button[aria-pressed="true"] { background: var(--mustard); }
+.ls-sides button:focus-visible { outline: 3px solid var(--magenta); outline-offset: -3px; }
+.ls-time { font-family: var(--font-mono); font-weight: 700; font-size: .9rem; color: var(--muted); }
+.ls-bar { height: 8px; border-radius: 6px; background: var(--surface); border: 2px solid var(--line); overflow: hidden; }
+.ls-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--tangerine), var(--mustard)); transition: width .3s linear; }
+.ls-tracks { position: relative; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; max-height: 34vh; overflow-y: auto; }
+.ls-trk { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 3.2ch 1fr auto; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: .95rem; }
+.ls-trk .p, .ls-trk .d { font-family: var(--font-mono); color: var(--muted); font-size: .8rem; align-self: center; }
+.ls-trk:hover, .ls-trk:focus-visible { background: var(--surface); }
+.ls-trk:focus-visible { outline: 3px solid var(--mustard); }
+.ls-trk.done { opacity: .55; }
+.ls-trk.on { background: var(--mustard); color: var(--ink); opacity: 1; font-weight: 800; }
+.ls-trk.on .p, .ls-trk.on .d { color: var(--ink); }
+.ls-trk.on .tt::before { content: "♪ "; }
+.ls-none { color: var(--muted); font-size: .92rem; padding: 6px 2px; }
+.ls-acts { display: flex; gap: 12px; flex-wrap: wrap; }
+.ls-acts .btn { flex: 1 1 150px; }
+.ls.ended #ls-flip { animation: lsnudge 1.6s ease-in-out infinite; }
+@keyframes lsnudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) rotate(-1deg); box-shadow: 0 8px 0 var(--line); } }
+.ls-skip { all: unset; cursor: pointer; justify-self: center; font-size: .8rem; color: var(--muted); text-decoration: underline; padding: 6px; }
+/* Lights Down: quieter chrome around the records */
+.ls.ld .ls-sides, .ls.ld .ls-acts .btn { box-shadow: none; }
+.ls.ld .ls-acts .btn:not(.go) { background: transparent; color: var(--cream); border-color: rgba(255,241,214,.35); }
+
+/* Wide screens: deck on the left, tracks on the right */
+@media (min-width: 860px) and (orientation: landscape) {
+  .ls-in { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; column-gap: 40px; padding-top: 2vh; }
+  .ls-top { grid-column: 1 / -1; max-width: none; }
+  .ls-deck { width: min(100%, calc((100dvh - 200px) * 1.25)); }
+  .ls-tracks { max-height: 44vh; }
+}
+
+/* ---------- Spindle in the corner ---------- */
+.ls-buddy { all: unset; position: fixed; z-index: 4310; cursor: pointer; width: 64px;
+  right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); transform: rotate(-5deg);
+  filter: drop-shadow(2px 0 0 var(--cream)) drop-shadow(-2px 0 0 var(--cream)) drop-shadow(0 2px 0 var(--cream)) drop-shadow(0 -2px 0 var(--cream)) drop-shadow(3px 4px 0 rgba(13,5,17,.55)); }
+.ls-buddy svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ls-buddy .depth, .ls-buddy .sheen, .ls-buddy .mouth-sad, .ls-buddy .mouth-o { opacity: 0; }
+.ls-buddy:focus-visible { outline: 3px solid var(--mustard); outline-offset: 6px; border-radius: 50%; }
+.ls-buddy.nod { animation: lsnod .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes lsnod { 0% { transform: rotate(-5deg); } 35% { transform: rotate(4deg) translateY(-6px); } 100% { transform: rotate(-5deg); } }
+/* In Lights Down he's already in his armchair (drawn by Lights Down, above this screen), so this copy steps aside */
+.ls.ld .ls-buddy { width: 86px; height: 96px; opacity: 0; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); pointer-events: none; }
+.ls-say {
+  position: fixed; z-index: 4610; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  max-width: min(280px, calc(100vw - 32px)); padding: 9px 13px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--cream); color: var(--ink); font-weight: 800; font-size: .95rem; line-height: 1.3; box-shadow: 3px 3px 0 var(--mustard);
+  pointer-events: none; animation: sayin .3s cubic-bezier(.3,1.5,.5,1); transform-origin: 85% 100%;
+}
+.ls.ld .ls-say { bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); }
+.ls-say.out { opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ls.spinning .ls-spin, .ls.flipping .ls-rec, .ls.ended #ls-flip, .ls-buddy.nod, .ls-say { animation: none !important; }
+  .ls-rec, .ls-sleeve, .ls-arm { transition: none !important; }
+}

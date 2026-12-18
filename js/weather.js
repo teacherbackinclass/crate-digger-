@@ -14,19 +14,27 @@ export async function findTown(name) {
   if (!t) return null;
   return {
     label: [t.name, t.admin1, t.country_code].filter(Boolean).join(", "),
+    unit: ["US", "LR", "MM"].includes(t.country_code) ? "F" : "C",
     lat: Math.round(t.latitude * 100) / 100, lon: Math.round(t.longitude * 100) / 100
   };
 }
 
-/* What it's doing outside right now: "storm", "snow", "rain", or "" for nothing worth mentioning. */
-export async function weatherNow(lat, lon) {
-  const res = await fetch(FORECAST + "?latitude=" + lat + "&longitude=" + lon + "&current=weather_code,precipitation");
-  if (!res.ok) return "";
+/* What it's doing outside right now: { kind, temp, unit }.
+   kind is one of storm, snow, rain, fog, cloudy, partly, clear. */
+export async function weatherNow(lat, lon, unit = "C") {
+  const res = await fetch(FORECAST + "?latitude=" + lat + "&longitude=" + lon + "&current=weather_code,temperature_2m" +
+    (unit === "F" ? "&temperature_unit=fahrenheit" : ""));
+  if (!res.ok) return null;
   const j = await res.json();
-  const c = (j.current && j.current.weather_code) || 0;
+  const cur = j.current || {};
+  const c = cur.weather_code || 0;
   /* WMO weather codes */
-  if (c >= 95) return "storm";
-  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
-  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
-  return "";
+  let kind = "clear";
+  if (c >= 95) kind = "storm";
+  else if ((c >= 71 && c <= 77) || c === 85 || c === 86) kind = "snow";
+  else if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) kind = "rain";
+  else if (c === 45 || c === 48) kind = "fog";
+  else if (c === 3) kind = "cloudy";
+  else if (c === 1 || c === 2) kind = "partly";
+  return { kind, temp: Math.round(cur.temperature_2m), unit };
 }

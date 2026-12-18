@@ -185,10 +185,10 @@ function stopBeat() { if (sound.beat) { clearInterval(sound.beat); sound.beat = 
 /* =================== What he says =================== */
 const hourNow = () => new Date().getHours();
 function greeting() {
-  const hour = hourNow(), w = api && api.weather ? api.weather() : "";
-  if (w === "rain") return "Raining out. Long albums weather.";
-  if (w === "storm") return "Thunder out there. Something loud, to compete.";
-  if (w === "snow") return "Snowing. Nowhere to be. Perfect.";
+  const hour = hourNow();
+  /* With a town set, he opens with the weather: "Raining, 54° this evening." */
+  const m = api && api.momentLine ? api.momentLine() : "";
+  if (m) return m;
   if (hour >= 23 || hour < 5) return "Late one. Keep it low for the neighbours.";
   if (hour < 11) return "Early. The good records are still waking up.";
   if (hour < 17) return "Afternoon. Good light for reading liner notes.";
@@ -367,6 +367,7 @@ async function routine(fn) {
     /* Anything going wrong mid-routine still lands him safely back on the wall. */
     if (!(e instanceof Shoo)) console.error(e);
     shooed = false;
+    aim = null;
     stopBeat();
     document.querySelectorAll(".plinko-disc").forEach((d) => d.remove());
     document.querySelectorAll(".picked, .pointed, .bump").forEach((x) => x.classList.remove("picked", "pointed", "bump"));
@@ -407,6 +408,7 @@ async function peelOff() {
   pose("idle"); mood(null);
 }
 async function stickBack() {
+  aim = null;
   api.shelf.pause(false);
   await hush();
   mood("happy");
@@ -435,13 +437,20 @@ async function menu(aside) {
   pose("idle");
   const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || greeting()) + "</p>", [
     api.count() ? { label: { rack: "Run the rack", stack: "Spin the stack", covers: "Drop a disc", list: "Help me pick" }[api.mode()], value: "pick", cls: "go", hint: "I'll pick one" } : null,
-    api.count() ? { label: "Say something", value: "say", cls: "cool", hint: "about a record" } : null,
+    api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
+    api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
     { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, bloops" },
     { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
   ]);
-  if (choice === "pick") {
+  if (choice === "moment") {
+    /* He decides first, from the weather and the hour, then does the view's routine and lands on it. */
+    aimSkip = new Set(lastPick != null ? [lastPick] : []);
+    aim = api.recommend(aimSkip);
+    if (!aim) return menu();
+  }
+  if (choice === "pick" || choice === "moment") {
     /* Pickers work in the Collection, in whichever view it's showing. */
-    await api.prepare();
+    await api.prepare(!!aim);
     await sleep(reduced ? 0 : 250);
     const m = api.mode();
     if (m === "stack") return spinTheStack();
@@ -524,7 +533,7 @@ async function runTheRack(passes = 4) {
     dir = -dir;
   }
   /* Settle on a record and stand over it */
-  const choice = pickIndex(api.shelf.index, 2);
+  const choice = aimIndex() >= 0 ? aimIndex() : pickIndex(api.shelf.index, 2);
   api.shelf.goTo(choice);
   const mid = () => { const r = api.stage.querySelector(".rk.on"); const b = r ? r.getBoundingClientRect() : api.stage.getBoundingClientRect(); return (b.left + b.right) / 2 - bw() / 2; };
   pose("run"); face(mid() < B.x);
@@ -537,6 +546,12 @@ async function runTheRack(passes = 4) {
 
 async function pickUp(r, again = () => runTheRack(2), againLabel = "Nah, run again", opt = {}) {
   lastPick = r.id;
+  const aimed = !!(aim && aim.record === r);
+  if (aimed) {
+    /* Turning down a "right now" pick gets the next best one for the moment, not a random one. */
+    const next = again;
+    again = () => { aimSkip.add(r.id); aim = api.recommend(aimSkip); return next(); };
+  } else aim = null;
   const el = opt.el || api.stage.querySelector(".rk.on");
   if (opt.wag) {
     /* In the list he doesn't carry it: he points, then wags a finger while you decide. */
@@ -555,7 +570,7 @@ async function pickUp(r, again = () => runTheRack(2), againLabel = "Nah, run aga
     await sleep(500);
     mood(null);
   }
-  const yes = await speak("<p>This one. <b>" + esc(r.title) + "</b>, " + esc(r.artist) + ".</p><p class=\"aside\">" + esc(lineFor(r)) + (api.note(r) ? " " + esc(api.note(r)) : "") + "</p>", [
+  const yes = await speak("<p>This one. <b>" + esc(r.title) + "</b>, " + esc(r.artist) + ".</p><p class=\"aside\">" + esc(aimed ? aim.moment + " " + aim.why : lineFor(r)) + (api.note(r) ? " " + esc(api.note(r)) : "") + "</p>", [
     { label: "Put it on", value: true, cls: "go" },
     { label: againLabel, value: false }
   ]);
@@ -595,6 +610,10 @@ async function dance(r, ms = 6500, move) {
 /* A fair random record: not the one in front of you, not the last pick, and at least `gap` records away
    when the crate is big enough. */
 let lastPick = -1;
+/* A "Something for right now" pick in progress: { record, why, moment }, and the records already turned down */
+let aim = null, aimSkip = new Set();
+/* Where the aimed record is on the shelf, or -1 */
+const aimIndex = () => (aim ? api.shelfIndexOf(aim.record) : -1);
 function pickIndex(from, gap = 1) {
   const n = api.shelf.count;
   const idOf = (i) => { const r = api.shelfRecord(i); return r ? r.id : null; };
@@ -630,7 +649,7 @@ async function spinTheStack(first = true) {
      pick, and a decent distance away), then the spin travels there. Earlier the spin bounced off the ends
      and tended to stall between the first two or last two records. */
   let idx = api.shelf.index;
-  const dest = pickIndex(idx, 4);
+  const dest = aimIndex() >= 0 ? aimIndex() : pickIndex(idx, 4);
   const dir = Math.sign(dest - idx) || 1;
   /* Wind-up the other way, if there's room */
   for (let k = 0; k < 2; k++) { const w = idx - dir; if (w >= 0 && w < api.shelf.count) { idx = w; api.shelf.goTo(idx); } sfx.step(k); await sleep(reduced ? 0 : 220); }
@@ -689,6 +708,11 @@ async function plinko(first = true) {
   if (!rows.length) return stickBack();
   let first0 = rows.findIndex((w) => w.y > scrollY + 90);
   if (first0 < 0 || first0 > rows.length - 2) first0 = Math.max(0, rows.length - 4);
+  /* Aiming for a particular cover: start a few rows above it so the disc ends there */
+  const goal = aim ? document.querySelector('#covers [data-flip="' + aim.record.id + '"]') : null;
+  const goalTile = goal && goal.closest(".tile");
+  const goalRow = goalTile ? rows.findIndex((w) => w.tiles.includes(goalTile)) : -1;
+  if (goalRow >= 0) first0 = Math.max(0, goalRow - 3 - Math.floor(Math.random() * 3));
   scrollTo({ top: rows[first0].y - Math.min(200, innerHeight * 0.28), behavior: reduced ? "auto" : "smooth" });
   await sleep(reduced ? 50 : 600);
   rows = coverRows().slice(first0, first0 + 8);
@@ -706,14 +730,18 @@ async function plinko(first = true) {
   disc.style.transform = "translate3d(" + at.x + "px," + at.y + "px,0)";
   await sleep(200);
   pose("idle"); mood("look-down");
-  const stopRow = Math.min(rows.length - 1, Math.max(1, Math.floor(rows.length * (0.45 + Math.random() * 0.55))));
+  const gi = goalTile ? rows.findIndex((w) => w.tiles.includes(goalTile)) : -1;
+  const stopRow = gi >= 0 ? gi : Math.min(rows.length - 1, Math.max(1, Math.floor(rows.length * (0.45 + Math.random() * 0.55))));
+  const goalX = gi >= 0 ? (() => { const g = goalTile.getBoundingClientRect(); return g.left + g.width / 2 + scrollX; })() : null;
   let tile = null, x = at.x + D / 2;
   for (let i = 0; i <= stopRow; i++) {
     const row = rows[i];
     /* Nudged about half a cover left or right, it lands on the nearest cover in this row */
     const w = row.tiles[0].getBoundingClientRect().width;
-    const aim = x + (Math.random() < 0.5 ? -1 : 1) * w * 0.55;
-    tile = row.tiles.reduce((best, t) => { const r = t.getBoundingClientRect(), c = r.left + r.width / 2 + scrollX; return Math.abs(c - aim) < Math.abs(best.c - aim) ? { t, c } : best; }, { t: row.tiles[0], c: Infinity }).t;
+    let aimX = x + (Math.random() < 0.5 ? -1 : 1) * w * 0.55;
+    /* When aiming, drift toward the goal cover and land on it on the last bounce */
+    if (goalX != null) aimX = i === stopRow ? goalX : aimX + (goalX - aimX) * ((i + 1) / (stopRow + 1));
+    tile = row.tiles.reduce((best, t) => { const r = t.getBoundingClientRect(), c = r.left + r.width / 2 + scrollX; return Math.abs(c - aimX) < Math.abs(best.c - aimX) ? { t, c } : best; }, { t: row.tiles[0], c: Infinity }).t;
     const tr = tile.getBoundingClientRect();
     const fw = tile.querySelector(".flip").getBoundingClientRect().height;
     const to = { x: tr.left + scrollX + tr.width * (0.3 + Math.random() * 0.4) - D / 2, y: tr.top + scrollY + fw * (i === stopRow ? 0.5 : 0.2) - D / 2 };
@@ -750,7 +778,8 @@ async function listPick(first = true) {
   pose("idle", "tap-head"); mood("think");
   await speak("<p>" + esc(first ? pick(["Hmm. Give me a second.", "Thinking. Don't rush me.", "I know exactly what you need. Nearly."]) : pick(["Back to the drawing board.", "Fine. Thinking again."])) + "</p>", null, 1900);
   /* Points at a category */
-  const g = pick(groups.filter((x) => x !== lastGroup)); lastGroup = g;
+  const goalLi = aim ? (document.querySelector('#list [data-open="' + aim.record.id + '"]') || {}).closest?.("li") : null;
+  const g = goalLi ? goalLi.closest("details.group") : pick(groups.filter((x) => x !== lastGroup)); lastGroup = g;
   g.open = true;
   const sum = g.querySelector("summary");
   sum.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
@@ -762,7 +791,7 @@ async function listPick(first = true) {
   const genre = sum.firstChild.textContent.trim();
   await speak("<p>" + esc(pick(["Something from " + genre + ", I think.", genre + ". Trust me on this.", "We're doing " + genre + " today."])) + "</p>", null, 1600);
   /* Then at one record in it */
-  const li = pick([...g.querySelectorAll(".rows li")]);
+  const li = goalLi || pick([...g.querySelectorAll(".rows li")]);
   li.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   await sleep(reduced ? 50 : 450);
   sum.classList.remove("pointed");

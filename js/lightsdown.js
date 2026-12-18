@@ -136,34 +136,79 @@ addEventListener("pointerdown", (e) => {
   if (nearEdge(e.clientX) && !api.isFocused()) e.stopPropagation();
 }, true);
 
-let sw = null, pinch = null;
+/* ---------- Pinch: the view shrinks under your fingers, and lets go onto the wall ----------
+   Works from a touch screen (two fingers), Safari's own pinch events (iPhone, iPad, Mac trackpad),
+   and Chrome/Edge/Firefox trackpads (a pinch arrives as ctrl+wheel). While two fingers are down,
+   nothing counts as a swipe, until every finger is off the glass. */
+const pz = { on: false, src: "", r: 1, el: null, timer: 0 };
+function zoomTarget() {
+  if (st.wall) return grid;
+  const m = api.mode();
+  return document.getElementById(m === "rack" || m === "stack" ? "shelf" : "mode-" + m);
+}
+function pinchStart(src) {
+  if (pz.on || st.menu || api.isFocused()) return false;
+  sw = null; multi = true;
+  api.cancelDrag();
+  pz.on = true; pz.src = src; pz.r = 1;
+  pz.el = zoomTarget();
+  if (pz.el) {
+    pz.el.style.transition = "none";
+    /* Scale around the middle of what's on screen */
+    const r = pz.el.getBoundingClientRect();
+    const oy = Math.max(0, Math.min(r.height, innerHeight / 2 - r.top));
+    pz.el.style.transformOrigin = "50% " + oy.toFixed(0) + "px";
+  }
+  return true;
+}
+function pinchMove(r) {
+  if (!pz.on) return;
+  pz.r = r;
+  const sc = st.wall ? Math.max(0.9, Math.min(2.4, r)) : Math.max(0.35, Math.min(1.15, r));
+  if (pz.el) pz.el.style.transform = "scale(" + sc.toFixed(3) + ")";
+  if (pz.el && !st.wall) pz.el.style.opacity = String(Math.min(1, 0.4 + sc * 0.6).toFixed(2));
+}
+function pinchEnd() {
+  if (!pz.on) return;
+  pz.on = false; pz.src = "";
+  const el = pz.el, r = pz.r; pz.el = null;
+  const reset = () => { if (!el) return; el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; el.style.transformOrigin = ""; };
+  if (!st.wall && r < 0.85) { reset(); openWall(); return; }
+  if (st.wall && r > 1.18) { reset(); closeWall(true); return; }
+  /* Not far enough: spring back */
+  if (el) { el.style.transition = "transform .25s ease-out, opacity .25s"; el.style.transform = "scale(1)"; el.style.opacity = ""; setTimeout(reset, 260); }
+}
+
+let sw = null, multi = false, t0d = 0;
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 addEventListener("touchstart", (e) => {
   if (!st.on || st.menu) return;
-  if (e.touches.length === 2) {
-    sw = null;
-    api.cancelDrag();
-    pinch = { d0: dist(e.touches), done: false };
+  if (e.touches.length >= 2) {
+    sw = null; multi = true;
+    if (e.touches.length === 2 && (pz.src === "touch" || pinchStart("touch"))) { pz.src = "touch"; t0d = dist(e.touches) / (pz.r || 1); }
     return;
   }
-  if (e.touches.length !== 1 || st.wall || api.isFocused()) { sw = null; return; }
+  /* One finger on the glass means every earlier finger is gone, even if the browser never said so. */
+  multi = false;
+  if (pz.on && pz.src === "touch") pinchEnd();
+  if (st.wall || api.isFocused()) { sw = null; return; }
   const t = e.touches[0];
   sw = { x: t.clientX, y: t.clientY, t: performance.now(), edge: nearEdge(t.clientX) };
 }, { capture: true, passive: true });
 addEventListener("touchmove", (e) => {
   if (!st.on) return;
-  if (pinch && e.touches.length === 2) {
-    /* Our pinch, not the browser's zoom */
+  if (e.touches.length >= 2) {
+    /* Ours, not the browser's zoom */
     e.preventDefault();
-    if (pinch.done) return;
-    const r = dist(e.touches) / pinch.d0;
-    if (!st.wall && r < 0.72) { pinch.done = true; openWall(); }
-    else if (st.wall && r > 1.35) { pinch.done = true; closeWall(true); }
+    sw = null;
+    if (pz.on && pz.src === "touch" && e.touches.length === 2 && t0d) pinchMove(dist(e.touches) / t0d);
   }
 }, { capture: true, passive: false });
-addEventListener("touchend", (e) => {
+function touchDone(e) {
   if (!st.on) return;
-  if (pinch) { if (e.touches.length === 0) pinch = null; return; }
+  if (pz.on && pz.src === "touch" && e.touches.length < 2) pinchEnd();
+  if (multi) { sw = null; if (e.touches.length === 0) multi = false; return; }
+  if (e.type === "touchcancel") { sw = null; return; }
   const s = sw; sw = null;
   if (!s || st.wall || st.menu) return;
   const t = e.changedTouches[0];
@@ -172,19 +217,24 @@ addEventListener("touchend", (e) => {
   /* The Rack only swaps view from an edge swipe; every other view takes a sideways swipe anywhere. */
   if (api.mode() === "rack" && !s.edge) return;
   stepMode(dx < 0 ? 1 : -1);
-}, { capture: true, passive: true });
-/* Safari's own pinch-zoom events */
-["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => { if (st.on) e.preventDefault(); }, { passive: false }));
-/* A trackpad pinch arrives as a ctrl+wheel */
-let wheelAcc = 0, wheelT = 0;
+}
+addEventListener("touchend", touchDone, { capture: true, passive: true });
+addEventListener("touchcancel", touchDone, { capture: true, passive: true });
+
+/* Safari's pinch events. On iPhone the touch handlers above already drive it; on a Mac trackpad these are all there is. */
+document.addEventListener("gesturestart", (e) => { if (!st.on) return; e.preventDefault(); if (!pz.on) pinchStart("gesture"); }, { passive: false });
+document.addEventListener("gesturechange", (e) => { if (!st.on) return; e.preventDefault(); if (pz.src === "gesture") pinchMove(e.scale); }, { passive: false });
+document.addEventListener("gestureend", (e) => { if (!st.on) return; e.preventDefault(); if (pz.src === "gesture") pinchEnd(); }, { passive: false });
+
+/* Other browsers' trackpad pinch: ctrl+wheel. It ends when the wheel goes quiet. */
 addEventListener("wheel", (e) => {
   if (!st.on || !e.ctrlKey) return;
   e.preventDefault(); e.stopPropagation();
-  const now = performance.now();
-  if (now - wheelT > 300) wheelAcc = 0;
-  wheelT = now; wheelAcc += e.deltaY;
-  if (wheelAcc > 40 && !st.wall) { wheelAcc = -400; openWall(); }
-  else if (wheelAcc < -40 && st.wall) { wheelAcc = 400; closeWall(true); }
+  if (!pz.on && !pinchStart("wheel")) return;
+  if (pz.src !== "wheel") return;
+  pinchMove(pz.r * Math.exp(-e.deltaY * 0.012));
+  clearTimeout(pz.timer);
+  pz.timer = setTimeout(pinchEnd, 220);
 }, { capture: true, passive: false });
 
 addEventListener("keydown", (e) => {
@@ -258,7 +308,7 @@ function menu() {
 }
 const STEPS = [
   { h: "Swipe to change view", p: "Swipe in from either edge to go Rack, Stack, Covers, List. Outside the Rack, a sideways swipe anywhere works too." },
-  { h: "Pinch for the whole wall", p: "Pinch in and every record is up on the wall at once. Tap one and you're right back at it." },
+  { h: "Pinch for the whole wall", p: "Pinch in and the view shrinks down to the whole wall, every record at once. Tap one, or pinch out, to dive back in. On a computer, pinch the trackpad or press W." },
   { h: "I'm the light switch", p: "Tap me for help, to pick a view, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
 ];
 function intro(i) {

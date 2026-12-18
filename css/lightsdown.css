@@ -1,0 +1,140 @@
+/* Lights Down: only the records. Sits on top of app.css and buddy.css and only uses their palette.
+   Nothing here applies until body.lights-down is set, so the normal app is untouched. */
+
+/* The way in: a small chip beside the view switcher */
+.col-head .ld-enter { display: inline-flex; align-items: center; gap: 6px; }
+.ld-enter svg { width: 16px; height: 16px; }
+
+/* ---------- Everything but the records goes ---------- */
+body.lights-down { padding: 0; overflow-x: hidden; }
+/* Pinching is ours here (it opens the wall), so the browser mustn't zoom the page. */
+html:has(body.lights-down), body.lights-down { touch-action: pan-x pan-y; }
+body.lights-down .bg { filter: brightness(.3) saturate(.8); transition: filter .3s; }
+body.lights-down .wrap.top,
+body.lights-down .col-head, body.lights-down .col-tools, body.lights-down #cats, body.lights-down #attention,
+body.lights-down .car-arrow, body.lights-down #scrubber, body.lights-down #car-info, body.lights-down #lights-btn,
+body.lights-down .shelf-panel, body.lights-down .shelf-details, body.lights-down #mode-covers > .row,
+body.lights-down #mode-list > label.field, body.lights-down #covers .group-h, body.lights-down #covers .cap,
+body.lights-down .buddy, body.lights-down .say:not(.ld-menu), body.lights-down .shoo, body.lights-down .toast { display: none !important; }
+body.lights-down main { max-width: none; padding: 0; }
+body.lights-down #view-collection { gap: 0; }
+
+/* Rack and Stack fill the screen, and the page doesn't scroll under them */
+body.lights-down:has(#mode-shelf:not([hidden])) { overflow: hidden; height: 100dvh; }
+body.lights-down .shelf-stage, body.lights-down .shelf-stage[data-layout] {
+  position: fixed; inset: 0; z-index: 10; height: 100vh; height: 100dvh; border: 0; border-radius: 0; box-shadow: none;
+  background: radial-gradient(ellipse at 50% 42%, #3a1c4c 0%, #1a0b22 50%, #07030a 100%);
+}
+body.lights-down .shelf-stage[data-layout="rack"]::after { left: 0; right: 0; }
+body.lights-down .shelf-stage:focus-visible { outline: none; }
+/* A pulled-out record gets a quiet "Put it on" (only here: in the normal app the details below have it) */
+.focus-play { display: none; }
+body.lights-down .focus-play {
+  display: inline-flex; position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%);
+  min-height: 44px; padding: 8px 18px; font-size: .95rem;
+}
+
+/* Covers: just the sleeves, edge to edge */
+body.lights-down #mode-covers, body.lights-down #mode-list {
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) max(14px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 120px) max(14px, env(safe-area-inset-left, 0px));
+}
+body.lights-down #covers .grid { margin-bottom: 14px; grid-template-columns: repeat(auto-fill, minmax(min(calc(170px * var(--ldz, 1)), 100%), 1fr)); gap: calc(14px * min(var(--ldz, 1), 1.4)); }
+/* Pinch-zoom in the List: bigger or smaller rows and sleeves */
+body.lights-down #mode-list { font-size: calc(17px * var(--ldzl, 1)); max-width: calc(760px * max(1, var(--ldzl, 1))); }
+body.lights-down #mode-list .rows button { grid-template-columns: calc(48px * var(--ldzl, 1)) 1fr auto; }
+body.lights-down #mode-list .rows .art { width: calc(48px * var(--k, 1) * var(--ldzl, 1)); height: calc(48px * var(--k, 1) * var(--ldzl, 1)); }
+body.lights-down #mode-list { margin: 0 auto; }
+
+/* ---------- The room dimming on the way in and out ---------- */
+.ld-dim { position: fixed; inset: 0; z-index: 5000; background: #07030a; opacity: 0; pointer-events: none; }
+.ld-dim.down { opacity: 1; transition: opacity .3s ease-in; }
+.ld-dim.up { opacity: 0; transition: opacity .35s ease-out; }
+
+/* ---------- Which view you're on, for a moment after a swipe ---------- */
+.ld-pill {
+  position: fixed; z-index: 4200; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px;
+  background: rgba(13,5,17,.6); color: var(--cream); border: 1px solid rgba(255,241,214,.18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-weight: 800; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; pointer-events: none;
+  animation: ldpill .25s ease-out;
+}
+.ld-pill b { margin-right: 4px; font-weight: 800; }
+.ld-pill i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,241,214,.3); }
+.ld-pill i.on { background: var(--mustard); }
+.ld-pill.out { opacity: 0; transition: opacity .35s; }
+@keyframes ldpill { from { opacity: 0; transform: translate(-50%, -6px); } }
+
+/* ---------- The whole wall ---------- */
+.ld-wall {
+  position: fixed; inset: 0; z-index: 4000; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(ellipse at 50% 30%, #2a1236, #07030a 80%);
+  padding: calc(env(safe-area-inset-top, 0px) + 54px) 10px calc(env(safe-area-inset-bottom, 0px) + 110px);
+}
+.ld-wall.in .ld-wall-grid { animation: ldzoom .38s cubic-bezier(.2,1,.4,1); }
+@keyframes ldzoom { from { transform: scale(1.6); opacity: 0; } }
+.ld-wall-grid { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 6px; max-width: 1100px; margin: 0 auto; transform-origin: 50% 30%; }
+.ld-tile { all: unset; cursor: pointer; aspect-ratio: 1; display: flex; align-items: flex-end; justify-content: center; }
+.ld-tile .art { width: calc(100% * var(--k, 1)); aspect-ratio: 1; height: auto; border-width: 1px; border-radius: 2px; box-shadow: 2px 2px 0 rgba(13,5,17,.8); font-size: .55rem; }
+.ld-tile .art .badge { display: none; }
+.ld-tile:focus-visible .art, .ld-tile.here .art { outline: 3px solid var(--mustard); outline-offset: 1px; }
+
+/* ---------- Spindle in his armchair ---------- */
+.ld-chair {
+  all: unset; position: fixed; z-index: 4500; cursor: pointer; width: 86px;
+  right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  -webkit-tap-highlight-color: transparent; opacity: .9; transform: rotate(-4deg);
+  /* the same die-cut cream edge as his sticker */
+  filter: drop-shadow(2px 0 0 var(--cream)) drop-shadow(-2px 0 0 var(--cream)) drop-shadow(0 2px 0 var(--cream)) drop-shadow(0 -2px 0 var(--cream))
+          drop-shadow(3px 4px 0 rgba(13,5,17,.55));
+  transition: opacity .2s, transform .2s;
+}
+.ld-chair:hover, .ld-chair:focus-visible { opacity: 1; }
+.ld-chair:focus-visible { outline: 3px solid var(--mustard); outline-offset: 6px; border-radius: 18px; }
+.ld-chair:active { transform: rotate(-4deg) scale(.95); }
+.ld-chair svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* At rest he's a flat sticker: no shine, no grooves turning, the quiet mouth. */
+.ld-chair .depth, .ld-chair .sheen, .ld-chair .mouth-happy, .ld-chair .mouth-sad, .ld-chair .mouth-o { opacity: 0; }
+.ld-chair .grooves { transform-origin: 60px 58px; }
+/* The only thing that moves at rest: his feet, swinging a little because they don't reach the floor. */
+.ld-leg { transform-box: view-box; }
+.ld-leg.l { transform-origin: 70px 104px; animation: dangle 4.6s ease-in-out infinite; }
+.ld-leg.r { transform-origin: 90px 104px; animation: dangle 4.6s ease-in-out infinite reverse; animation-delay: -1.3s; }
+@keyframes dangle { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+
+/* First Spin: he bounces in the seat, grin on, grooves whirling, legs kicking */
+.ld-chair.first-spin .ld-sp { animation: seatbounce .42s ease-in-out 4; transform-box: view-box; transform-origin: 80px 104px; }
+.ld-chair.first-spin .grooves { animation: spin .5s linear 3; }
+.ld-chair.first-spin .mouth-idle { opacity: 0; }
+.ld-chair.first-spin .mouth-happy { opacity: 1; }
+.ld-chair.first-spin .ld-leg.l, .ld-chair.first-spin .ld-leg.r { animation: kick .42s ease-in-out 4 alternate; }
+@keyframes seatbounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes kick { from { transform: rotate(-20deg); } to { transform: rotate(28deg); } }
+/* Flip Side: he turns himself over in the chair, once */
+.ld-chair.flip-side .ld-sp { animation: flipover .9s cubic-bezier(.4,1.4,.5,1); transform-box: view-box; transform-origin: 80px 74px; }
+@keyframes flipover { 0% { transform: rotateY(0); } 50% { transform: rotateY(180deg) scale(1.06); } 100% { transform: rotateY(360deg); } }
+
+/* What he says, rarely: a small cream tag above the chair */
+.ld-tag {
+  position: fixed; z-index: 4600; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px);
+  max-width: min(260px, calc(100vw - 32px)); padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--cream); color: var(--ink); font-weight: 800; font-size: .92rem; line-height: 1.3; box-shadow: 3px 3px 0 var(--mustard);
+  pointer-events: none; animation: sayin .3s cubic-bezier(.3,1.5,.5,1); transform-origin: 85% 100%;
+}
+.ld-tag.out { opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s; }
+
+/* His card: help, views, Lights up. Same bubble as his menu in the app. */
+.say.ld-menu {
+  left: auto; top: auto; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 118px);
+  z-index: 4700; transform-origin: 85% 100%;
+}
+.ld-menu .ld-step { font-family: var(--font-mono); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a3c; margin: 0; }
+.ld-views { display: grid; grid-template-columns: repeat(4, 1fr); border: 3px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ld-views button { all: unset; cursor: pointer; text-align: center; padding: 9px 2px; font-weight: 800; font-size: .88rem; color: var(--ink); background: #fff8ea; }
+.ld-views button + button { border-left: 2px solid var(--line); }
+.ld-views button[aria-pressed="true"] { background: var(--mustard); }
+.ld-views button:focus-visible { outline: 3px solid var(--magenta); outline-offset: -3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-leg.l, .ld-leg.r, .ld-chair *, .ld-wall-grid, .ld-pill, .ld-tag { animation: none !important; }
+}

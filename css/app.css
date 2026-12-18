@@ -640,8 +640,30 @@ details.group > summary .count { margin-left: auto; }
 .shelf-stage[data-layout="rack"] .rk.on .rk-front .art { border-color: var(--line); box-shadow: none; }
 .shelf-stage[data-layout="rack"] .rk.on .badge { display: none; }
 .shelf-stage[data-layout="rack"] { --thick: max(12px, calc(var(--size) * .06)); }
-.rk-spine.pic { background-color: var(--sp); background-size: auto 100%, auto 100%; background-position: left center, left center; background-clip: padding-box; background-repeat: no-repeat; }
-.rk-spine.pic span { color: var(--cream); text-shadow: 0 1px 2px var(--line); }
+/* Spines that look printed on card: a thin dark edge instead of a thick outline, light catching the
+   rounded fold on one side and shade on the other, and type set like a real spine (artist bold, title
+   lighter, small caps spacing). With cover art, the spine is the cover's edge, softly dimmed behind the type. */
+.shelf-stage[data-layout="rack"] .rk-spine {
+  border: 1px solid rgba(13,5,17,.75);
+  background:
+    linear-gradient(to right, rgba(255,241,214,.22), rgba(255,241,214,0) 28%, rgba(13,5,17,0) 62%, rgba(13,5,17,.38)),
+    repeating-linear-gradient(0deg, rgba(255,241,214,.035) 0 1px, transparent 1px 3px),
+    var(--sp, var(--tangerine));
+}
+.shelf-stage[data-layout="rack"] .rk-spine.pic {
+  background:
+    linear-gradient(to right, rgba(255,241,214,.2), rgba(255,241,214,0) 28%, rgba(13,5,17,0) 62%, rgba(13,5,17,.42)),
+    linear-gradient(rgba(13,5,17,.34), rgba(13,5,17,.34)),
+    var(--pic) left center / auto 100% no-repeat,
+    var(--sp);
+}
+.shelf-stage[data-layout="rack"] .rk-spine span {
+  font-weight: 500; letter-spacing: .05em; font-size: clamp(8px, calc(var(--thick) * .58), 11.5px); color: var(--ink);
+}
+.shelf-stage[data-layout="rack"] .rk-spine span b { font-weight: 800; text-transform: uppercase; letter-spacing: .07em; margin-right: .35em; }
+.shelf-stage[data-layout="rack"] .rk-spine.pic span { color: var(--cream); text-shadow: 0 0 3px rgba(13,5,17,.9), 0 1px 1px rgba(13,5,17,.9); }
+.ld-here .art, .ld-here.flip { animation: ldhere 1.2s ease-out; }
+@keyframes ldhere { 0%, 40% { box-shadow: 0 0 0 4px var(--mustard), 0 0 22px var(--mustard); } 100% { box-shadow: none; } }
 .shelf-frost {
   position: absolute; inset: 0; z-index: 2500; background: rgba(13,5,17,.38);
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);

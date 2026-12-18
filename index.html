@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/buddy.css">
+<link rel="stylesheet" href="css/lightsdown.css">
 <script src="vendor/barcode-detector-ponyfill.js" defer></script>
 <script type="module" src="js/app.js"></script>
 </head>
@@ -187,6 +188,9 @@
         <button type="button" data-mode="covers" aria-pressed="false">Covers</button>
         <button type="button" data-mode="list" aria-pressed="false">List</button>
       </div>
+      <button class="chip-btn ld-enter" type="button" id="ld-enter" aria-label="Lights down: show only the records, full screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>Lights down
+      </button>
     </div>
 
     <div class="col-tools">

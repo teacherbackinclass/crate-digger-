@@ -439,6 +439,7 @@ async function menu(aside) {
     api.count() ? { label: { rack: "Run the rack", stack: "Spin the stack", covers: "Drop a disc", list: "Help me pick" }[api.mode()], value: "pick", cls: "go", hint: "I'll pick one" } : null,
     api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
     api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
+    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
     { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, bloops" },
     { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
   ]);
@@ -457,6 +458,12 @@ async function menu(aside) {
     if (m === "covers") return plinko();
     if (m === "list") return listPick();
     return runTheRack();
+  }
+  if (choice === "lights") {
+    await speak("<p>" + esc(pick(["Alright. Just you and the records.", "Dimming it. I'll grab the chair.", "Lights down. I'll be in the corner."])) + "</p>", null, 1500);
+    await stickBack();
+    api.lightsDown();
+    return;
   }
   if (choice === "sound") {
     api.setSound(!sound.on);

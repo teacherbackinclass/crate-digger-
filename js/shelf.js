@@ -9,7 +9,7 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createShelf(stage, opts) {
-  const s = { anchor: 0,
+  const s = { anchor: 0, zoom: 1,
     layout: "rack", n: 0, pos: 0, target: 0, vel: 0, raf: 0,
     pool: new Map(), free: [], size: 280, drag: null, lastT: 0, current: -1, suppressClick: false
   };
@@ -19,8 +19,11 @@ export function createShelf(stage, opts) {
 
   function measure() {
     const r = stage.getBoundingClientRect();
-    if (s.layout === "rack") s.size = clamp(Math.min(r.width * 0.42, r.height * 0.62), 130, 280);
-    else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300);
+    /* Lights Down has the whole screen, so records may grow a little bigger there. */
+    const big = document.body.classList.contains("lights-down") ? 1.3 : 1;
+    if (s.layout === "rack") s.size = clamp(Math.min(r.width * (big > 1 ? 0.56 : 0.42), r.height * 0.62), 130, 280 * big);
+    else s.size = clamp(Math.min(r.width * 0.62, r.height * 0.46), 150, 300 * big);
+    s.size *= s.zoom; /* pinch-zoom in Lights Down */
     stage.style.setProperty("--size", s.size + "px");
     stage.style.setProperty("--stage-h", r.height + "px");
     /* The rack's V is centred in the space right of the frosted panel (the whole stage on a phone). */
@@ -276,9 +279,19 @@ export function createShelf(stage, opts) {
       if (el) { el.innerHTML = opts.renderItem(i); sizeNode(el, i); el.classList.toggle("on", i === s.current); if (opts.hydrate) opts.hydrate(el); }
     },
     redraw() { if (s.n) draw(); },
+    /* Bigger or smaller records (Lights Down pinch). 1 is normal. */
+    setZoom(z) { if (Math.abs(z - s.zoom) < 0.001) return; s.zoom = z; if (s.n) { measure(); draw(); } },
     goTo, step(n) { goTo(s.target + n); },
     /* While a record is pulled out, the shelf behind it ignores input. */
     pause(on) { s.paused = !!on; },
+    /* Drops a drag in progress (a second finger came down to pinch) and settles on a record. */
+    cancelDrag() {
+      if (!s.drag) return;
+      const moved = s.drag.moved;
+      s.drag = null; stage.classList.remove("dragging");
+      if (moved) { s.suppressClick = true; setTimeout(() => { s.suppressClick = false; }, 60); }
+      goTo(s.pos);
+    },
     get index() { return s.current; },
     get count() { return s.n; }
   };

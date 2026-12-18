@@ -38,8 +38,12 @@ body.lights-down .focus-play {
 body.lights-down #mode-covers, body.lights-down #mode-list {
   padding: calc(env(safe-area-inset-top, 0px) + 18px) max(14px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 120px) max(14px, env(safe-area-inset-left, 0px));
 }
-body.lights-down #covers .grid { margin-bottom: 14px; }
-body.lights-down #mode-list { max-width: 760px; margin: 0 auto; }
+body.lights-down #covers .grid { margin-bottom: 14px; grid-template-columns: repeat(auto-fill, minmax(min(calc(170px * var(--ldz, 1)), 100%), 1fr)); gap: calc(14px * min(var(--ldz, 1), 1.4)); }
+/* Pinch-zoom in the List: bigger or smaller rows and sleeves */
+body.lights-down #mode-list { font-size: calc(17px * var(--ldzl, 1)); max-width: calc(760px * max(1, var(--ldzl, 1))); }
+body.lights-down #mode-list .rows button { grid-template-columns: calc(48px * var(--ldzl, 1)) 1fr auto; }
+body.lights-down #mode-list .rows .art { width: calc(48px * var(--k, 1) * var(--ldzl, 1)); height: calc(48px * var(--k, 1) * var(--ldzl, 1)); }
+body.lights-down #mode-list { margin: 0 auto; }
 
 /* ---------- The room dimming on the way in and out ---------- */
 .ld-dim { position: fixed; inset: 0; z-index: 5000; background: #07030a; opacity: 0; pointer-events: none; }

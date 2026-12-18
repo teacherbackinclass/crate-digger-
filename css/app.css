@@ -694,3 +694,7 @@ details.group > summary .count { margin-left: auto; }
 .rk-back .art { height: 100%; border-radius: 3px; border-width: 2px; }
 .rk-back::after { content: ""; position: absolute; inset: 0; background: var(--line); opacity: var(--shade, 0); pointer-events: none; border-radius: 3px; }
 .shelf-stage[data-layout="stack"] .rk-back { display: none; }
+
+/* The wordmark is a link to Scan, with no change to how it looks */
+.home-link { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home-link:focus-visible { outline: 4px solid var(--mustard); outline-offset: 4px; border-radius: 10px; }

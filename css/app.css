@@ -413,7 +413,14 @@ details.drawer > summary { color: var(--cream); }
 .cats { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
 .cats .chip-btn b { font-family: var(--font-mono); font-size: .78rem; opacity: .8; margin-left: 4px; }
 .attention { justify-self: start; border: 3px solid var(--line); background: var(--magenta); color: var(--ink); font-weight: 800; padding: 8px 14px; border-radius: 12px; box-shadow: 3px 3px 0 var(--line); }
-.attention[aria-pressed="true"] { background: var(--cream); }
+.attention-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 4;
+}
+.attention-bar[hidden] { display: none; }
+.attention-back { border: 3px solid var(--line); background: var(--mustard); color: var(--ink); font-weight: 800; padding: 10px 16px; min-height: 44px; border-radius: 12px; box-shadow: 3px 3px 0 var(--line); }
+.attention-back:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
+.attention-left { font-weight: 700; font-size: .85rem; background: var(--magenta); color: var(--ink); border: 2px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 
 /* Shelf arrows and scrubber */
 .carousel { position: relative; }

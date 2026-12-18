@@ -9,7 +9,7 @@ import { initLightsDown, lightsDown } from "./lightsdown.js";
 import { initListen, listen } from "./listen.js";
 import { feel } from "./feel.js";
 
-const VERSION = "2.11.0";
+const VERSION = "2.11.1";
 
 /* =================== State =================== */
 let records = [];
@@ -511,12 +511,31 @@ function renderCats() {
     .concat(groups.map((g) => '<button class="chip-btn" type="button" data-cat="' + esc(g) + '" aria-pressed="' + (ui.category === g) + '">' + esc(g) + "<b>" + counts.get(g) + "</b></button>")).join("");
   const n = records.filter(needsLook).length;
   const att = $("attention");
-  att.hidden = n === 0 && !ui.attention;
-  att.textContent = ui.attention ? "Showing records that need a look. Show everything" : n + (n === 1 ? " record needs" : " records need") + " a look";
-  att.setAttribute("aria-pressed", String(ui.attention));
+  att.hidden = n === 0 || ui.attention;
+  att.textContent = n + (n === 1 ? " record needs" : " records need") + " a look";
+  att.setAttribute("aria-pressed", "false");
+  /* While only the records that need a look are showing, a bar says so and offers a clear way back. */
+  const bar = $("attention-bar");
+  bar.hidden = !ui.attention;
+  $("attention-left").textContent = n === 1 ? "1 record left to sort out" : n + " records left to sort out";
+  $("attention-back").textContent = "‹ Back to all " + records.length + (records.length === 1 ? " record" : " records");
+}
+
+/* Leave the "needs a look" filter and show the whole crate again. */
+function showEverything() {
+  ui.attention = false; ui.category = "__all"; ui.carId = null;
+  renderCollection();
+}
+let allSortedPending = false;
+/* Once nothing needs a look, drop back to the whole crate on its own. */
+function leaveAttentionIfDone() {
+  if (!ui.attention || records.some(needsLook)) return;
+  ui.attention = false; ui.category = "__all"; ui.carId = null;
+  if ($("sheet").open) allSortedPending = true; else toast("All sorted. Here's the whole crate.");
 }
 
 function renderCollection() {
+  leaveAttentionIfDone();
   $("col-total").textContent = records.length ? records.length + (records.length === 1 ? " record" : " records") : "";
   renderCats();
   const list = viewList();
@@ -766,9 +785,11 @@ document.querySelector(".seg").addEventListener("click", (e) => {
 $("cats").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cat]"); if (!b) return;
   ui.category = b.dataset.cat; ui.carId = null;
+  if (b.dataset.cat === "__all") ui.attention = false; /* "All" really means all */
   renderCollection();
 });
-$("attention").addEventListener("click", () => { ui.attention = !ui.attention; ui.category = "__all"; ui.carId = null; renderCollection(); });
+$("attention").addEventListener("click", () => { ui.attention = true; ui.category = "__all"; ui.carId = null; renderCollection(); });
+$("attention-back").addEventListener("click", showEverything);
 let searchTimer = 0;
 $("col-search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
@@ -805,7 +826,10 @@ function openSheet(id) {
   if (!sheet.open) sheet.showModal();
   if (r.discogsId && !r.detailed) fetchDetails(r, 0);
 }
-sheet.addEventListener("close", () => { ui.sheetId = null; });
+sheet.addEventListener("close", () => {
+  ui.sheetId = null;
+  if (allSortedPending) { allSortedPending = false; toast("All sorted. Here's the whole crate."); }
+});
 sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
 
 function renderSheet() {
@@ -1152,7 +1176,12 @@ function showView(v) {
 }
 /* The Crate Digger wordmark doubles as a shortcut to Scan */
 $("home-link").addEventListener("click", (e) => { e.preventDefault(); showView("scan"); });
-$("nav").addEventListener("click", (e) => { const b = e.target.closest(".nav-btn"); if (b) showView(b.dataset.view); });
+$("nav").addEventListener("click", (e) => {
+  const b = e.target.closest(".nav-btn"); if (!b) return;
+  /* Tapping Collection while you're on it brings back the whole crate */
+  if (b.dataset.view === "collection" && ui.view === "collection" && ui.attention) { showEverything(); return; }
+  showView(b.dataset.view);
+});
 
 function renderAll() {
   $("nav-count").textContent = records.length;

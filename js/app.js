@@ -2,12 +2,14 @@ import { db, askPersistent, storageInfo, uid } from "./db.js";
 import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
+import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
+import { findTown, weatherNow } from "./weather.js";
 
-const VERSION = "2.7.0";
+const VERSION = "2.8.0";
 
 /* =================== State =================== */
 let records = [];
-const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "rack", lights: "dark" };
+const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "rack", lights: "dark", buddySound: false, town: "", townLat: null, townLon: null };
 const ui = { view: "scan", category: "__all", search: "", attention: false, flipAll: false, carId: null, sessionIds: [], sheetId: null };
 const photoUrls = new Map();
 
@@ -144,10 +146,12 @@ document.addEventListener("error", (e) => {
 /* =================== Feedback =================== */
 let moodTimer = 0;
 function mood(m, line, hold = 900) {
-  $("spindle").className = "spindle " + (m || "");
+  const sp = $("spindle");
+  sp.classList.remove("happy", "sad", "think");
+  if (m) sp.classList.add(m);
   if (line) $("bubble").textContent = line;
   clearTimeout(moodTimer);
-  if (m === "happy" || m === "sad") moodTimer = setTimeout(() => { $("spindle").className = "spindle"; }, hold);
+  if (m === "happy" || m === "sad") moodTimer = setTimeout(() => { sp.classList.remove("happy", "sad", "think"); }, hold);
 }
 let announceTimer = 0;
 function announce(msg) {
@@ -230,7 +234,7 @@ async function lookup(r, priority = 1, query) {
     r.status = distinct.size > 1 ? "pick" : "matched";
     saveRec(r);
     if (r.status === "matched" && ui.sessionIds.includes(r.id)) {
-      mood("happy", "Found it: " + r.artist + ", " + r.title + ".", 900);
+      mood("happy", "Found it: " + r.title + ". " + lineFor(r), 1400);
     }
     fetchDetails(r, 2);
     if (settings.sync) pushOne(r).catch(() => {});
@@ -290,12 +294,12 @@ function onCode(code) {
   ui.sessionIds.unshift(r.id);
   chirp("ok"); flash("flash");
   const n = ui.sessionIds.length;
-  mood("happy", n % 25 === 0 ? n + " records this session! You're on a roll." : LINES[n % LINES.length] + " #" + n, 700);
+  mood("happy", milestoneLine(records.length) || (n % 25 === 0 ? n + " this session. The crate's not going anywhere if you want a break." : LINES[n % LINES.length] + " That's " + n + "."), 700);
   announce("Captured " + code.split("").join(" "));
   saveRec(r);
   lookup(r, 1);
 }
-const LINES = ["Got it!", "Into the crate!", "Nice one.", "Spin it!", "Another gem.", "Dug it.", "Groovy.", "Keep 'em coming."];
+const LINES = ["Into the crate.", "Filed. Mentally, anyway.", "Got it. Next.", "Another one for the shelf.", "Noted.", "That one's in.", "Good. Keep going.", "Logged."];
 
 async function startScan() {
   unlockAudio();
@@ -396,7 +400,7 @@ $("find-results").addEventListener("click", (e) => {
   saveRec(r); fetchDetails(r, 1);
   if (settings.sync) pushOne(r).catch(() => {});
   b.textContent = "Added"; b.disabled = true;
-  chirp("ok"); mood("happy", "Dug it out by name. Nice.", 800);
+  chirp("ok"); mood("happy", milestoneLine(records.length) || "Dug it out by name. Nice.", 800);
 });
 $("manual-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -407,7 +411,7 @@ $("manual-form").addEventListener("submit", (e) => {
   r.status = "manual";
   records.push(r); ui.sessionIds.unshift(r.id); saveRec(r);
   f.reset(); toast("Added " + r.title);
-  mood("happy", "Typed in by hand. Respect.", 800);
+  mood("happy", milestoneLine(records.length) || "Typed in by hand. Respect.", 800);
 });
 
 function renderRecent() {
@@ -796,6 +800,7 @@ function renderSheet() {
         fact("Genre", (r.genres || []).join(", ")) + fact("Style", (r.styles || []).join(", ")) + fact("Country", r.country) + fact("Barcode", r.barcode) + "</dl>") +
     trackList(r) +
     "<h3>Your copy</h3>" +
+    '<p class="played-line"><b>Played it</b> ' + esc(playedLine(r)) + "</p>" +
     '<div class="two"><label class="field">My shelf<input class="input" list="shelf-list" data-edit="shelf" placeholder="e.g. Living room, Sell" value="' + esc(r.shelf) + '"></label>' +
     '<label class="field">Copies<input class="input" type="number" min="1" max="99" data-edit="qty" value="' + r.qty + '"></label></div>' +
     '<label class="field">Size<select class="input" data-edit="size">' +
@@ -842,7 +847,7 @@ function recordDetails(r) {
     (tags.length ? '<div class="tags pills">' + tags.map((t, i) => '<span class="tag' + (i === 0 && r.year ? " hot" : "") + '">' + esc(t) + "</span>").join("") + "</div>" : "") + "</div>" +
     '<dl class="facts">' + fact("Released", r.year) + fact("Label", [r.label, r.catno].filter(Boolean).join(" · ")) + fact("Format", r.format) +
     (r.vinylColor || r.vinylText ? '<dt>Vinyl</dt><dd><span class="swatch" style="--vc:' + (r.vinylColor || "#120818") + '"></span>' + esc(r.vinylText || "Coloured") + "</dd>" : '<dt>Vinyl</dt><dd>Colour not listed</dd>') +
-    fact("Country", r.country) + fact("Shelf", r.shelf) + fact("Copies", r.qty > 1 ? r.qty : "") + "</dl>" +
+    fact("Country", r.country) + fact("Shelf", r.shelf) + fact("Copies", r.qty > 1 ? r.qty : "") + "<dt>Played it</dt><dd>" + esc(playedLine(r)) + "</dd></dl>" +
     (r.notes ? '<p class="hint">' + esc(r.notes) + "</p>" : "") +
     trackList(r);
 }
@@ -977,6 +982,7 @@ $("connect-btn").addEventListener("click", async () => {
 });
 $("opt-sync").addEventListener("change", (e) => saveSetting("sync", e.target.checked));
 $("opt-sound").addEventListener("change", (e) => saveSetting("sound", e.target.checked));
+$("opt-buddy-sound").addEventListener("change", (e) => { saveSetting("buddySound", e.target.checked); setBuddySound(e.target.checked); });
 
 $("import-btn").addEventListener("click", async () => {
   const msg = $("dg-msg");
@@ -1116,6 +1122,97 @@ function renderAll() {
   if (ui.view === "collection") renderCollection();
 }
 
+/* =================== Spindle: moments and plays =================== */
+/* Plays: counted each time you say "Put it on" to one of Spindle's picks, and shown on the record's details. */
+function markPlayed(r) {
+  r.plays = (r.plays || 0) + 1;
+  r.lastPlayed = new Date().toISOString();
+  db.put("records", r).catch(() => {});
+  if (ui.sheetId === r.id) renderSheet();
+  if (ui.focusId === r.id) renderFocusDetails();
+}
+function playedLine(r) {
+  if (!r.plays) return "0 times. Spindle hasn't put it on yet.";
+  return (r.plays === 1 ? "once" : r.plays + " times") + ", last " + ago(r.lastPlayed) + ".";
+}
+const DAY = 86400000;
+function ago(iso) {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / DAY);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? d + " days ago" : d < 60 ? Math.round(d / 7) + " weeks ago" : Math.round(d / 30) + " months ago";
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+const say = (n) => (n < WORDS.length ? WORDS[n] : String(n));
+
+/* Crate milestones, said once when the count lands on them */
+const MILESTONES = {
+  10: "Ten records. That's a stack now, not a pile.",
+  25: "Twenty-five. Officially a collection. I don't make the rules.",
+  50: "Fifty. You'll want a second shelf soon. Just saying.",
+  100: "A hundred records. Somewhere a crate is very proud of you.",
+  250: "Two hundred and fifty. At this point the records are collecting you.",
+  500: "Five hundred. I'd like it noted I knew you when it was ten.",
+  1000: "A thousand records. Take the afternoon off. You've earned it."
+};
+function milestoneLine(total) { return MILESTONES[total] || ""; }
+
+/* A note about a record Spindle has just picked: new arrival, old favourite, or long-neglected. */
+function noteFor(r) {
+  const now = Date.now(), added = r.addedAt ? now - new Date(r.addedAt).getTime() : 0;
+  if (r.plays >= 3) return "Old friend. That's play number " + (r.plays + 1) + ".";
+  if (added < 7 * DAY && !r.plays) return "Fresh off the pile. Give it a proper first listen.";
+  if (r.lastPlayed && now - new Date(r.lastPlayed).getTime() > 90 * DAY) return "Last played " + ago(r.lastPlayed) + ". It's been patient.";
+  if (!r.plays && added > 180 * DAY) return "Been on the shelf a good while without a spin. Its turn.";
+  return "";
+}
+
+/* Weather, if you've told him your town in Settings */
+let weather = "";
+const WEATHER_LINES = {
+  rain: ["Raining out. Perfect excuse to stay in and flip records.", "Rain on the window. Something slow and moody suits it."],
+  storm: ["Thunder outside. Match it or drown it out. Your call.", "Storm's going. Good night for something with a lot of drums."],
+  snow: ["Snowing. Nobody's expecting you anywhere. Side B, then.", "Snow outside. Warm record, warm drink. That's the plan."]
+};
+async function checkWeather() {
+  if (settings.townLat == null || !navigator.onLine) return;
+  try { weather = await weatherNow(settings.townLat, settings.townLon); } catch (e) { weather = ""; }
+}
+$("town-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("town").value.trim(), st = $("town-status");
+  if (!name) {
+    await saveSetting("town", ""); await saveSetting("townLat", null); await saveSetting("townLon", null);
+    weather = ""; st.textContent = "Town cleared. No weather remarks."; return;
+  }
+  st.textContent = "Looking it up…";
+  try {
+    const t = await findTown(name);
+    if (!t) { st.textContent = "Couldn't find " + name + ". Try adding the state or country."; return; }
+    await saveSetting("town", t.label); await saveSetting("townLat", t.lat); await saveSetting("townLon", t.lon);
+    $("town").value = t.label;
+    await checkWeather();
+    st.textContent = "Got it: " + t.label + "." + (weather ? " And it's " + (weather === "storm" ? "stormy" : weather === "snow" ? "snowing" : "raining") + " there right now." : "");
+  } catch (err) { st.textContent = err.message || "Couldn't reach the weather service."; }
+});
+
+/* What Spindle says when you open the app: the biggest thing that's happened, otherwise the time of day. */
+function greetLine() {
+  if (!records.length) return "";
+  const now = Date.now(), h = new Date().getHours();
+  const played = records.filter((r) => r.lastPlayed).map((r) => new Date(r.lastPlayed).getTime());
+  const last = played.length ? Math.max(...played) : 0;
+  const gap = last ? Math.floor((now - last) / DAY) : 0;
+  if (gap >= 10) return say(gap) + " days since anything went on the platter. Not judging. Counting, though.";
+  const haul = records.filter((r) => r.addedAt && now - new Date(r.addedAt).getTime() < DAY).length;
+  if (haul >= 3) return say(haul) + " new ones since yesterday. Somebody went digging.";
+  if (WEATHER_LINES[weather]) return pick(WEATHER_LINES[weather]);
+  if (h >= 0 && h < 5) return pick(["Past midnight. Headphones, maybe.", "Late one. Something quiet, for the neighbours' sake."]);
+  if (h < 11) return pick(["Morning. Coffee first, then something gentle.", "Early. The good records are still waking up."]);
+  if (h < 17) return pick(["Afternoon. Good light for reading liner notes.", "Afternoon. Perfect time for a side you've been ignoring."]);
+  if (h < 23) return pick(["Evening. Prime listening hours.", "Evening. This is when the crate earns its keep."]);
+  return "Getting late. One more side, then bed.";
+}
+
 /* =================== Boot =================== */
 async function migrateV1() {
   if (await db.getMeta("migratedV1", false)) return;
@@ -1156,6 +1253,8 @@ async function boot() {
   if (settings.username) setConn("ok", "Connected as " + settings.username);
   $("opt-sync").checked = settings.sync;
   $("opt-sound").checked = settings.sound;
+  $("opt-buddy-sound").checked = settings.buddySound;
+  setBuddySound(settings.buddySound);
   if (settings.mode === "carousel") settings.mode = "rack";
   $("group-by").value = settings.groupBy;
   $("sort-by").value = settings.sortBy;
@@ -1174,11 +1273,48 @@ async function boot() {
   const start = location.hash.slice(1);
   showView(["scan", "collection", "settings"].includes(start) ? start : records.length ? "collection" : "scan");
   renderAll();
+  const hello = greetLine();
+  if (hello) mood("", hello);
+  /* Once the weather's in, a rainy day can take over the greeting if nothing bigger was said. */
+  $("town").value = settings.town || "";
+  checkWeather().then(() => {
+    const again = greetLine();
+    if (weather && again !== hello && $("bubble").textContent === hello && WEATHER_LINES[weather].includes(again)) mood("", again);
+  });
   askPersistent();
   if ("serviceWorker" in navigator && window.isSecureContext && location.hostname !== "localhost") {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 }
+
+/* Spindle the buddy: what he's allowed to see and do in the app */
+initBuddy({
+  stage: shelfStage, shelf,
+  mode: () => settings.mode,
+  count: () => records.length,
+  shelfRecord: (i) => shelfList[i],
+  recordById: byId,
+  hue: (r) => hue(r.artist + r.title),
+  coverUrl: async (r) => (r.photoFront ? await photoUrl(r.photoFront) : r.cover || ""),
+  note: noteFor,
+  sayRecord() {
+    const shelfy = ui.view === "collection" && (settings.mode === "rack" || settings.mode === "stack");
+    if (shelfy && shelfList[shelf.index]) return shelfList[shelf.index];
+    const pool = records.filter((r) => r.title);
+    return pool.length ? pick(pool) : records[0];
+  },
+  /* Before he picks: the Collection is showing, nothing is pulled out or open, and no filter hides everything. */
+  async prepare() {
+    if (sheet.open) sheet.close();
+    if (ui.focusId) unfocus();
+    if (!viewList().length) { ui.category = "__all"; ui.search = ""; ui.attention = false; const cs = $("col-search"); if (cs) cs.value = ""; }
+    if (ui.view !== "collection") showView("collection"); else renderCollection();
+  },
+  onPlayed: markPlayed,
+  weather: () => weather,
+  soundOn: () => settings.buddySound,
+  setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); }
+});
 
 window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };
 boot();

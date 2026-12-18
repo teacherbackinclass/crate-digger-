@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/buddy.css">
 <script src="vendor/barcode-detector-ponyfill.js" defer></script>
 <script type="module" src="js/app.js"></script>
 </head>
@@ -30,55 +31,75 @@
         <h1 class="wordmark">Crate Digger</h1>
         <p class="tagline">Scan the whole shelf. Flip through it after.</p>
       </div>
-      <div class="spindle" id="spindle" aria-hidden="true">
+      <div class="spindle sticker-slot" id="spindle">
+        <button class="sticker" id="sticker" type="button" aria-label="Spindle. Tap for his menu.">
         <svg viewBox="0 0 120 140" role="presentation">
-          <!-- legs + sneakers -->
-          <path d="M44 104 L40 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <path d="M76 104 L80 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <path d="M28 126 q2 -8 14 -6 l6 2 q2 6 -4 7 h-14 q-3 0 -2 -3z" fill="#F0447F" stroke="#0D0511" stroke-width="3"/>
-          <path d="M92 126 q-2 -8 -14 -6 l-6 2 q-2 6 4 7 h14 q3 0 2 -3z" fill="#1FB5A8" stroke="#0D0511" stroke-width="3"/>
-          <!-- arms -->
-          <path d="M10 62 q-6 -18 6 -26" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="17" cy="35" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
-          <path d="M110 62 q8 10 2 22" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="111" cy="86" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
-          <!-- record body -->
-          <circle cx="60" cy="58" r="52" fill="#120818" stroke="#0D0511" stroke-width="4"/>
-          <g id="sp-grooves" fill="none">
-            <circle cx="60" cy="58" r="46" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="41" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="36" stroke="#3a2245" stroke-width="1.5"/>
-            <circle cx="60" cy="58" r="31" stroke="#3a2245" stroke-width="1.5"/>
-            <path d="M24 30 A46 46 0 0 1 60 12" stroke="#FFF1D6" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
-            <path d="M98 84 A41 41 0 0 1 80 95" stroke="#FFF1D6" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
-          </g>
-          <!-- label / face -->
-          <g class="face">
-            <circle cx="60" cy="58" r="25" fill="#F26B21" stroke="#0D0511" stroke-width="3"/>
-            <path d="M37 52 A25 25 0 0 1 83 52" fill="#F5B700" stroke="none"/>
-            <circle cx="60" cy="58" r="25" fill="none" stroke="#0D0511" stroke-width="3"/>
-            <g class="eyes">
-              <ellipse class="eye" cx="51" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
-              <ellipse class="eye" cx="69" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
-              <g class="pupils">
-                <circle cx="52" cy="55" r="2.6" fill="#0D0511"/>
-                <circle cx="70" cy="55" r="2.6" fill="#0D0511"/>
-              </g>
-            </g>
-            <circle cx="60" cy="62" r="1.6" fill="#0D0511"/>
-            <path class="mouth-idle" d="M53 68 q7 5 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
-            <path class="mouth-happy" d="M50 66 q10 12 20 0 z" fill="#0D0511" stroke="#0D0511" stroke-width="2" stroke-linejoin="round"/>
-            <path class="mouth-sad" d="M53 72 q7 -6 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
-            <ellipse class="mouth-o" cx="60" cy="70" rx="3.5" ry="4" fill="#0D0511"/>
-          </g>
-          <g class="sparkles" fill="#F5B700" stroke="#0D0511" stroke-width="1.5">
-            <path d="M104 14 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
-            <path d="M8 96 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
-          </g>
-          <g class="dots" fill="#FFF1D6">
-            <circle cx="96" cy="16" r="3"/><circle cx="106" cy="10" r="3"/><circle cx="116" cy="4" r="3"/>
-          </g>
+        <defs>
+        <radialGradient id="sp-sheen" cx="35%" cy="28%" r="70%">
+        <stop offset="0" stop-color="#FFF1D6" stop-opacity=".32"/>
+        <stop offset=".45" stop-color="#FFF1D6" stop-opacity="0"/>
+        <stop offset="1" stop-color="#0D0511" stop-opacity=".35"/>
+        </radialGradient>
+        </defs>
+        <!-- legs + sneakers -->
+        <g class="leg-l">
+        <path d="M44 104 L40 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+        <path d="M28 126 q2 -8 14 -6 l6 2 q2 6 -4 7 h-14 q-3 0 -2 -3z" fill="#F0447F" stroke="#0D0511" stroke-width="3"/>
+        </g>
+        <g class="leg-r">
+        <path d="M76 104 L80 124" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+        <path d="M92 126 q-2 -8 -14 -6 l-6 2 q-2 6 4 7 h14 q3 0 2 -3z" fill="#1FB5A8" stroke="#0D0511" stroke-width="3"/>
+        </g>
+        <!-- arms -->
+        <g class="arm-l">
+        <path d="M10 62 q-6 -18 6 -26" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="17" cy="35" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
+        </g>
+        <g class="arm-r">
+        <path d="M110 62 q8 10 2 22" fill="none" stroke="#0D0511" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="111" cy="86" r="6" fill="#FFF1D6" stroke="#0D0511" stroke-width="3"/>
+        </g>
+        <!-- record body (the edge and sheen only show once Spindle peels off) -->
+        <g class="body">
+        <circle class="depth" cx="63" cy="62" r="52" fill="#0D0511"/>
+        <circle cx="60" cy="58" r="52" fill="#120818" stroke="#0D0511" stroke-width="4"/>
+        <g class="grooves" id="sp-grooves" fill="none">
+        <circle cx="60" cy="58" r="46" stroke="#3a2245" stroke-width="1.5"/>
+        <circle cx="60" cy="58" r="41" stroke="#3a2245" stroke-width="1.5"/>
+        <circle cx="60" cy="58" r="36" stroke="#3a2245" stroke-width="1.5"/>
+        <circle cx="60" cy="58" r="31" stroke="#3a2245" stroke-width="1.5"/>
+        <path d="M24 30 A46 46 0 0 1 60 12" stroke="#FFF1D6" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+        <path d="M98 84 A41 41 0 0 1 80 95" stroke="#FFF1D6" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <g class="face">
+        <circle cx="60" cy="58" r="25" fill="#F26B21" stroke="#0D0511" stroke-width="3"/>
+        <path d="M37 52 A25 25 0 0 1 83 52" fill="#F5B700" stroke="none"/>
+        <circle cx="60" cy="58" r="25" fill="none" stroke="#0D0511" stroke-width="3"/>
+        <g class="eyes">
+        <ellipse class="eye" cx="51" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
+        <ellipse class="eye" cx="69" cy="54" rx="5.5" ry="6.5" fill="#FFF1D6" stroke="#0D0511" stroke-width="2"/>
+        <g class="pupils">
+        <circle cx="52" cy="55" r="2.6" fill="#0D0511"/>
+        <circle cx="70" cy="55" r="2.6" fill="#0D0511"/>
+        </g>
+        </g>
+        <circle cx="60" cy="62" r="1.6" fill="#0D0511"/>
+        <path class="mouth-idle" d="M53 68 q7 5 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
+        <path class="mouth-happy" d="M50 66 q10 12 20 0 z" fill="#0D0511" stroke="#0D0511" stroke-width="2" stroke-linejoin="round"/>
+        <path class="mouth-sad" d="M53 72 q7 -6 14 0" fill="none" stroke="#0D0511" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse class="mouth-o" cx="60" cy="70" rx="3.5" ry="4" fill="#0D0511"/>
+        </g>
+        <circle class="sheen" cx="60" cy="58" r="50" fill="url(#sp-sheen)"/>
+        </g>
+        <g class="sparkles" fill="#F5B700" stroke="#0D0511" stroke-width="1.5">
+        <path d="M104 14 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+        <path d="M8 96 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+        </g>
+        <g class="dots" fill="#FFF1D6">
+        <circle cx="96" cy="16" r="3"/><circle cx="106" cy="10" r="3"/><circle cx="116" cy="4" r="3"/>
+        </g>
         </svg>
+        </button>
       </div>
     </div>
     <div class="bubble" id="bubble">Hi, I'm Spindle. Tap Start scanning and point me at some barcodes.</div>
@@ -273,6 +294,14 @@
       <label class="switch"><input type="checkbox" id="opt-sound" checked>
         <span>Beep on each scan</span>
       </label>
+      <label class="switch"><input type="checkbox" id="opt-buddy-sound">
+        <span>Spindle's sounds<small>Record scratches, bloops and a beat when he dances. You can also flip this from his menu.</small></span>
+      </label>
+      <form class="find" id="town-form">
+        <label class="field">Your town, for Spindle's weather remarks<input class="input" id="town" type="search" autocomplete="address-level2" placeholder="e.g. Brooklyn"></label>
+        <button class="btn small go" type="submit">Save</button>
+      </form>
+      <p class="hint" id="town-status">Optional. Only the town name goes to Open-Meteo, a free weather service, so he can tell when it's raining.</p>
       <div class="row">
         <button class="btn small" type="button" id="import-btn">Import my Discogs collection</button>
         <button class="btn small" type="button" id="push-btn">Send records to Discogs</button>

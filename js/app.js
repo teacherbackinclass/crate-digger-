@@ -3,12 +3,13 @@ import * as discogs from "./discogs.js";
 import * as scanner from "./scanner.js";
 import { createShelf } from "./shelf.js";
 import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
+import { findTown, weatherNow } from "./weather.js";
 
 const VERSION = "2.8.0";
 
 /* =================== State =================== */
 let records = [];
-const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "rack", lights: "dark", buddySound: false };
+const settings = { token: "", username: "", sync: false, sound: true, groupBy: "genre", sortBy: "artist", mode: "rack", lights: "dark", buddySound: false, town: "", townLat: null, townLon: null };
 const ui = { view: "scan", category: "__all", search: "", attention: false, flipAll: false, carId: null, sessionIds: [], sheetId: null };
 const photoUrls = new Map();
 
@@ -1165,6 +1166,35 @@ function noteFor(r) {
   return "";
 }
 
+/* Weather, if you've told him your town in Settings */
+let weather = "";
+const WEATHER_LINES = {
+  rain: ["Raining out. Perfect excuse to stay in and flip records.", "Rain on the window. Something slow and moody suits it."],
+  storm: ["Thunder outside. Match it or drown it out. Your call.", "Storm's going. Good night for something with a lot of drums."],
+  snow: ["Snowing. Nobody's expecting you anywhere. Side B, then.", "Snow outside. Warm record, warm drink. That's the plan."]
+};
+async function checkWeather() {
+  if (settings.townLat == null || !navigator.onLine) return;
+  try { weather = await weatherNow(settings.townLat, settings.townLon); } catch (e) { weather = ""; }
+}
+$("town-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("town").value.trim(), st = $("town-status");
+  if (!name) {
+    await saveSetting("town", ""); await saveSetting("townLat", null); await saveSetting("townLon", null);
+    weather = ""; st.textContent = "Town cleared. No weather remarks."; return;
+  }
+  st.textContent = "Looking it up…";
+  try {
+    const t = await findTown(name);
+    if (!t) { st.textContent = "Couldn't find " + name + ". Try adding the state or country."; return; }
+    await saveSetting("town", t.label); await saveSetting("townLat", t.lat); await saveSetting("townLon", t.lon);
+    $("town").value = t.label;
+    await checkWeather();
+    st.textContent = "Got it: " + t.label + "." + (weather ? " And it's " + (weather === "storm" ? "stormy" : weather === "snow" ? "snowing" : "raining") + " there right now." : "");
+  } catch (err) { st.textContent = err.message || "Couldn't reach the weather service."; }
+});
+
 /* What Spindle says when you open the app: the biggest thing that's happened, otherwise the time of day. */
 function greetLine() {
   if (!records.length) return "";
@@ -1175,6 +1205,7 @@ function greetLine() {
   if (gap >= 10) return say(gap) + " days since anything went on the platter. Not judging. Counting, though.";
   const haul = records.filter((r) => r.addedAt && now - new Date(r.addedAt).getTime() < DAY).length;
   if (haul >= 3) return say(haul) + " new ones since yesterday. Somebody went digging.";
+  if (WEATHER_LINES[weather]) return pick(WEATHER_LINES[weather]);
   if (h >= 0 && h < 5) return pick(["Past midnight. Headphones, maybe.", "Late one. Something quiet, for the neighbours' sake."]);
   if (h < 11) return pick(["Morning. Coffee first, then something gentle.", "Early. The good records are still waking up."]);
   if (h < 17) return pick(["Afternoon. Good light for reading liner notes.", "Afternoon. Perfect time for a side you've been ignoring."]);
@@ -1244,6 +1275,12 @@ async function boot() {
   renderAll();
   const hello = greetLine();
   if (hello) mood("", hello);
+  /* Once the weather's in, a rainy day can take over the greeting if nothing bigger was said. */
+  $("town").value = settings.town || "";
+  checkWeather().then(() => {
+    const again = greetLine();
+    if (weather && again !== hello && $("bubble").textContent === hello && WEATHER_LINES[weather].includes(again)) mood("", again);
+  });
   askPersistent();
   if ("serviceWorker" in navigator && window.isSecureContext && location.hostname !== "localhost") {
     navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -1274,6 +1311,7 @@ initBuddy({
     if (ui.view !== "collection") showView("collection"); else renderCollection();
   },
   onPlayed: markPlayed,
+  weather: () => weather,
   soundOn: () => settings.buddySound,
   setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); }
 });

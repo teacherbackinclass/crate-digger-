@@ -297,6 +297,11 @@
       <label class="switch"><input type="checkbox" id="opt-buddy-sound">
         <span>Spindle's sounds<small>Record scratches, bloops and a beat when he dances. You can also flip this from his menu.</small></span>
       </label>
+      <form class="find" id="town-form">
+        <label class="field">Your town, for Spindle's weather remarks<input class="input" id="town" type="search" autocomplete="address-level2" placeholder="e.g. Brooklyn"></label>
+        <button class="btn small go" type="submit">Save</button>
+      </form>
+      <p class="hint" id="town-status">Optional. Only the town name goes to Open-Meteo, a free weather service, so he can tell when it's raining.</p>
       <div class="row">
         <button class="btn small" type="button" id="import-btn">Import my Discogs collection</button>
         <button class="btn small" type="button" id="push-btn">Send records to Discogs</button>

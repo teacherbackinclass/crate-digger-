@@ -2,7 +2,7 @@
    Bump VERSION whenever app files change so phones pick up the update. */
 const VERSION = "crate-digger-v2.8.0";
 const SHELL = [
-  "./", "index.html", "css/app.css", "css/buddy.css", "js/app.js", "js/buddy.js", "js/db.js", "js/discogs.js", "js/scanner.js", "js/shelf.js",
+  "./", "index.html", "css/app.css", "css/buddy.css", "js/app.js", "js/buddy.js", "js/weather.js", "js/db.js", "js/discogs.js", "js/scanner.js", "js/shelf.js",
   "vendor/barcode-detector-ponyfill.js", "vendor/zxing_reader.wasm", "manifest.webmanifest",
   "icons/icon-192.png", "icons/apple-touch-icon.png"
 ];

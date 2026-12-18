@@ -185,7 +185,10 @@ function stopBeat() { if (sound.beat) { clearInterval(sound.beat); sound.beat = 
 /* =================== What he says =================== */
 const hourNow = () => new Date().getHours();
 function greeting() {
-  const hour = hourNow();
+  const hour = hourNow(), w = api && api.weather ? api.weather() : "";
+  if (w === "rain") return "Raining out. Long albums weather.";
+  if (w === "storm") return "Thunder out there. Something loud, to compete.";
+  if (w === "snow") return "Snowing. Nowhere to be. Perfect.";
   if (hour >= 23 || hour < 5) return "Late one. Keep it low for the neighbours.";
   if (hour < 11) return "Early. The good records are still waking up.";
   if (hour < 17) return "Afternoon. Good light for reading liner notes.";

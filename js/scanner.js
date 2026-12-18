@@ -3,7 +3,10 @@
    (vendor/), which is far faster and more forgiving than the old JavaScript ZXing.
    It is bundled with the app, so scanning works offline once the app is installed. */
 
-const FORMATS = ["ean_13", "upc_a", "ean_8", "upc_e"];
+/* Records use UPC-A or EAN-13. The short formats (EAN-8, UPC-E) are left out on purpose:
+   the reader would sometimes "find" one in half of a real barcode, giving a made-up number
+   that Discogs doesn't know, which showed up as an Unknown artist record on every scan. */
+const FORMATS = ["ean_13", "upc_a"];
 let detectorPromise = null;
 let engineName = "";
 
@@ -163,15 +166,15 @@ async function readFrame() {
 }
 
 function handle(raw) {
+  if (digits(raw).length < 12) return; /* only full-length UPC-A / EAN-13 from the live camera */
   const code = canonical(raw);
   if (!barcodeValid(code)) return;
   const now = performance.now();
   const last = s.recent.get(code);
   if (last && now - last < 3500) { s.recent.set(code, now); return; } /* same jacket still in front of the camera */
   /* Wait for two matching reads before taking a code. A shaky or glary frame can produce a
-     wrong number that still passes the check digit, which used to add a stray record.
-     Short codes (EAN-8, UPC-E) are the easiest to misread, so they need three. */
-  const need = digits(raw).length === 8 ? 3 : 2;
+     wrong number that still passes the check digit, which used to add a stray record. */
+  const need = 2;
   if (s.pending.size > 40) s.pending.clear();
   const p = s.pending.get(code);
   if (!p || now - p.t > 1500) { s.pending.set(code, { t: now, n: 1 }); return; }

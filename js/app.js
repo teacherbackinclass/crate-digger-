@@ -6,7 +6,7 @@ import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
 import { findTown, weatherNow } from "./weather.js";
 import { recommend, describe, weatherGreeting } from "./moment.js";
 
-const VERSION = "2.9.2";
+const VERSION = "2.9.3";
 
 /* =================== State =================== */
 let records = [];
@@ -1302,7 +1302,16 @@ async function boot() {
   });
   askPersistent();
   if ("serviceWorker" in navigator && window.isSecureContext && location.hostname !== "localhost") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    /* When a new version takes over, reload once so the update is used now, not on the next open. */
+    const hadOld = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadOld || reloaded) return;
+      reloaded = true;
+      if (scanner.isOn()) stopScan();
+      location.reload();
+    });
+    navigator.serviceWorker.register("sw.js").then((reg) => reg.update()).catch(() => {});
   }
 }
 

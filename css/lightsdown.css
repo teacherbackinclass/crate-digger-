@@ -11,7 +11,7 @@ body.lights-down { padding: 0; overflow-x: hidden; }
 html:has(body.lights-down), body.lights-down { touch-action: pan-x pan-y; }
 body.lights-down .bg { filter: brightness(.3) saturate(.8); transition: filter .3s; }
 body.lights-down .wrap.top,
-body.lights-down .col-head, body.lights-down .col-tools, body.lights-down #cats, body.lights-down #attention,
+body.lights-down .col-head, body.lights-down .col-tools, body.lights-down #cats, body.lights-down #attention, body.lights-down #attention-bar,
 body.lights-down .car-arrow, body.lights-down #scrubber, body.lights-down #car-info, body.lights-down #lights-btn,
 body.lights-down .shelf-panel, body.lights-down .shelf-details, body.lights-down #mode-covers > .row,
 body.lights-down #mode-list > label.field, body.lights-down #covers .group-h, body.lights-down #covers .cap,

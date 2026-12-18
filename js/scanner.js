@@ -69,7 +69,7 @@ export function getDetector() {
 export function engine() { return engineName; }
 
 /* ---------- Live camera ---------- */
-const s = { on: false, stream: null, track: null, video: null, onCode: null, busy: false, pass: 0, canvas: null, pending: null, recent: new Map(), raf: 0 };
+const s = { on: false, stream: null, track: null, video: null, onCode: null, busy: false, pass: 0, canvas: null, pending: new Map(), recent: new Map(), raf: 0 };
 
 export function isOn() { return s.on; }
 
@@ -94,7 +94,7 @@ export async function start(video, onCode) {
   s.onCode = onCode;
   s.detector = detector;
   s.canvas = s.canvas || document.createElement("canvas");
-  s.pending = null;
+  s.pending.clear();
   video.srcObject = stream;
   video.setAttribute("playsinline", "");
   video.muted = true;
@@ -166,15 +166,19 @@ function handle(raw) {
   const code = canonical(raw);
   if (!barcodeValid(code)) return;
   const now = performance.now();
-  /* 12 and 13 digit codes carry a check digit, so one clean read is enough.
-     Short 8 digit codes are easier to misread, so wait for a second matching read. */
-  if (code.length === 8) {
-    if (!s.pending || s.pending.code !== code || now - s.pending.t > 1500) { s.pending = { code, t: now }; return; }
-  }
-  s.pending = null;
   const last = s.recent.get(code);
+  if (last && now - last < 3500) { s.recent.set(code, now); return; } /* same jacket still in front of the camera */
+  /* Wait for two matching reads before taking a code. A shaky or glary frame can produce a
+     wrong number that still passes the check digit, which used to add a stray record.
+     Short codes (EAN-8, UPC-E) are the easiest to misread, so they need three. */
+  const need = digits(raw).length === 8 ? 3 : 2;
+  if (s.pending.size > 40) s.pending.clear();
+  const p = s.pending.get(code);
+  if (!p || now - p.t > 1500) { s.pending.set(code, { t: now, n: 1 }); return; }
+  p.t = now;
+  if (++p.n < need) return;
+  s.pending.clear();
   s.recent.set(code, now);
-  if (last && now - last < 3500) return; /* same jacket still in front of the camera */
   s.onCode(code);
 }
 

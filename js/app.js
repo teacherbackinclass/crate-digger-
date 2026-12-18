@@ -6,7 +6,7 @@ import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
 import { findTown, weatherNow } from "./weather.js";
 import { recommend, describe, weatherGreeting } from "./moment.js";
 
-const VERSION = "2.9.1";
+const VERSION = "2.9.2";
 
 /* =================== State =================== */
 let records = [];
@@ -38,6 +38,14 @@ function displayTitle(r) {
 }
 
 /* =================== Storage =================== */
+async function dropRecord(r) {
+  records = records.filter((x) => x.id !== r.id);
+  ui.sessionIds = ui.sessionIds.filter((x) => x !== r.id);
+  await db.del("records", r.id);
+  for (const p of [r.photoFront, r.photoBack]) if (p) db.del("photos", p);
+  if (r.barcode) scanner.forget(r.barcode);
+  scheduleRender();
+}
 let renderQueued = false;
 function saveRec(r) {
   db.put("records", r).catch(() => toast("Couldn't save. Is the phone out of space?"));
@@ -228,6 +236,18 @@ async function lookup(r, priority = 1, query) {
       saveRec(r);
       return;
     }
+    /* A scanned barcode can match a record that has no barcode stored yet (imported from Discogs,
+       added by name). If the release is already in the collection, drop the new scan. */
+    if (r.source.kind === "barcode" && !query) {
+      const ids = new Set(found.slice(0, 12).map((c) => c.discogsId));
+      const existing = records.find((x) => x.id !== r.id && x.discogsId && ids.has(x.discogsId));
+      if (existing) {
+        if (!existing.barcode) { existing.barcode = r.barcode; saveRec(existing); }
+        await dropRecord(r);
+        alreadyHave(existing);
+        return;
+      }
+    }
     applyCandidate(r, found[0]);
     r.candidates = found.slice(0, 12).map(slim);
     const pool = found[0].vinyl ? found.filter((c) => c.vinyl) : found;
@@ -281,15 +301,16 @@ discogs.onQueueChange((n) => {
 });
 
 /* =================== Scanning =================== */
+/* One copy per record from the scanner. Extra copies go up with Copies on the details page. */
+function alreadyHave(existing) {
+  chirp("dupe"); flash("dupe");
+  mood("think", "Already scanned" + (existing.title ? ": " + existing.title : "") + ". A second copy? Open it and bump Copies.", 1600);
+  toast("Already in your collection");
+  announce("Already scanned. Already in your collection");
+}
 function onCode(code) {
-  const existing = records.find((r) => r.barcode === code);
-  if (existing) {
-    chirp("dupe"); flash("dupe");
-    mood("think", "Already have that one" + (existing.title ? ": " + existing.title : "") + ". A second copy? Open it and bump Copies.");
-    toast("Already in your crate");
-    announce("Already in your collection");
-    return;
-  }
+  const existing = records.find((r) => r.barcode && scanner.canonical(r.barcode) === code);
+  if (existing) { alreadyHave(existing); return; }
   const r = newRecord({ kind: "barcode", value: code });
   records.push(r);
   ui.sessionIds.unshift(r.id);
@@ -901,12 +922,8 @@ sheetBody.addEventListener("click", async (e) => {
   if (t.hasAttribute("data-remove")) { $("remove-confirm").hidden = false; t.hidden = true; return; }
   if (t.hasAttribute("data-remove-no")) { renderSheet(); return; }
   if (t.hasAttribute("data-remove-yes")) {
-    records = records.filter((x) => x.id !== r.id);
-    ui.sessionIds = ui.sessionIds.filter((x) => x !== r.id);
-    await db.del("records", r.id);
-    for (const p of [r.photoFront, r.photoBack]) if (p) db.del("photos", p);
-    if (r.barcode) scanner.forget(r.barcode);
-    sheet.close(); scheduleRender(); toast("Removed");
+    await dropRecord(r);
+    sheet.close(); toast("Removed");
   }
 });
 sheetBody.addEventListener("change", (e) => {

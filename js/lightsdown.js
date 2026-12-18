@@ -171,11 +171,13 @@ function pinchMove(r) {
 function pinchEnd() {
   if (!pz.on) return;
   pinchT = performance.now();
-  pz.on = false; pz.src = "";
+  pz.on = false; pz.lastSrc = pz.src; pz.src = "";
   const el = pz.el, r = pz.r; pz.el = null;
   const reset = () => { if (!el) return; el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; el.style.transformOrigin = ""; };
-  if (!st.wall && r < 0.85) { reset(); openWall(); return; }
-  if (st.wall && r > 1.18) { reset(); closeWall(true); return; }
+  /* A trackpad pinch is a smaller movement than two fingers on glass, so it needs less. */
+  const soft = pz.lastSrc === "wheel";
+  if (!st.wall && r < (soft ? 0.92 : 0.85)) { reset(); openWall(); return; }
+  if (st.wall && r > (soft ? 1.08 : 1.18)) { reset(); closeWall(true); return; }
   /* Not far enough: spring back */
   if (el) { el.style.transition = "transform .25s ease-out, opacity .25s"; el.style.transform = "scale(1)"; el.style.opacity = ""; setTimeout(reset, 260); }
 }
@@ -237,9 +239,11 @@ addEventListener("wheel", (e) => {
   e.preventDefault(); e.stopPropagation();
   if (!pz.on && !pinchStart("wheel")) return;
   if (pz.src !== "wheel") return;
-  pinchMove(pz.r * Math.exp(-e.deltaY * 0.012));
+  /* A Mac trackpad sends many tiny steps, with short pauses mid-pinch: amplify them, and wait a beat before calling it done. */
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  pinchMove(pz.r * Math.exp(-dy * 0.02));
   clearTimeout(pz.timer);
-  pz.timer = setTimeout(pinchEnd, 220);
+  pz.timer = setTimeout(pinchEnd, 420);
 }, { capture: true, passive: false });
 
 addEventListener("keydown", (e) => {

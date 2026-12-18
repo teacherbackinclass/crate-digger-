@@ -41,7 +41,7 @@ The shelf only draws the records near the screen and handles dragging and moment
 ## Lights Down
 
 - **Lights down** (next to Rack, Stack, Covers, List, or from Spindle's menu) dims the app away and leaves only the records, full screen, in the view you were in. Nothing about the normal views changes.
-- Swipe in from either edge to change view (outside the Rack a sideways swipe anywhere works). Pinch in for the whole wall of sleeves; tap one to jump back to it. On a computer: keys 1 to 4 or [ and ], W for the wall, Esc to leave.
+- Swipe in from either edge to change view (outside the Rack a sideways swipe anywhere works). Pinch to zoom the records in and out in any view (a trackpad pinch works on a computer); each view remembers its zoom. Tap Spindle for the whole wall of sleeves, then tap one to jump back to it. On a computer: keys 1 to 4 or [ and ], W for the wall, Esc to leave.
 - Spindle sits in his armchair in the bottom corner. Tap him for views, the wall, the how-to or **Lights up**. The first time in he shows a 3-step how-to, then stays quiet. He only moves for a First Spin (a record's first ever play, via **Put it on** on a pulled-out record) and the Flip Side (turning a sleeve to its back).
 ## Development
 

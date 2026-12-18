@@ -1395,6 +1395,7 @@ initLightsDown({
   },
   isFocused: () => !!ui.focusId || sheet.open,
   cancelDrag: () => shelf.cancelDrag(),
+  setShelfZoom: (z) => shelf.setZoom(z),
   getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
   setMeta: (k, v) => db.setMeta(k, v).catch(() => {}),
   announce

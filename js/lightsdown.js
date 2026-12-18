@@ -66,7 +66,9 @@ async function enter() {
      An iPhone Home Screen app is already full screen. */
   try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) { /* not offered */ }
   if (!chair.firstChild) buildChair();
+  Object.assign(zoom, await api.getMeta("ldZoom", {}));
   await fade(() => {
+    restoreZoom(true);
     document.body.classList.add("lights-down");
     chair.hidden = false;
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -83,6 +85,7 @@ async function leave() {
   closeCard(); closeWall();
   await fade(() => {
     document.body.classList.remove("lights-down");
+    restoreZoom(false);
     chair.hidden = true; tag.hidden = true; pill.hidden = true;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && st.themeWas) meta.content = st.themeWas;
@@ -110,6 +113,7 @@ document.addEventListener("fullscreenchange", () => {
 /* ---------- Changing view ---------- */
 function setMode(m) {
   if (!MODES.includes(m) || m === api.mode()) { showPill(); return; }
+  restoreZoom(true, m);
   api.setMode(m);
   window.scrollTo(0, 0);
   showPill();
@@ -136,53 +140,62 @@ addEventListener("pointerdown", (e) => {
   if (nearEdge(e.clientX) && !api.isFocused()) e.stopPropagation();
 }, true);
 
-/* ---------- Pinch: the view shrinks under your fingers, and lets go onto the wall ----------
+/* ---------- Pinch: zoom the records in and out, in every view and on the wall ----------
+   Pinch out (fingers apart) to get closer, pinch in to see more at once. Each view keeps its own zoom.
    Works from a touch screen (two fingers), Safari's own pinch events (iPhone, iPad, Mac trackpad),
    and Chrome/Edge/Firefox trackpads (a pinch arrives as ctrl+wheel). While two fingers are down,
    nothing counts as a swipe, until every finger is off the glass. */
-const pz = { on: false, src: "", r: 1, el: null, timer: 0 };
-function zoomTarget() {
-  if (st.wall) return grid;
-  const m = api.mode();
-  return document.getElementById(m === "rack" || m === "stack" ? "shelf" : "mode-" + m);
+const ZOOM = { rack: [0.45, 2.2], stack: [0.45, 2.2], covers: [0.4, 2.8], list: [0.8, 1.8], wall: [0.45, 3] };
+const zoom = { rack: 1, stack: 1, covers: 1, list: 1, wall: 1 };
+const pz = { on: false, src: "", r: 1, z0: 1, key: "", timer: 0 };
+const zkey = () => (st.wall ? "wall" : api.mode());
+function wallCols() { return Math.max(2, Math.round(Math.sqrt(api.list().length * innerWidth / Math.max(1, innerHeight)) / zoom.wall)); }
+/* The record nearest the middle of the screen, so a zoom keeps it where it was. */
+function anchor() {
+  const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  const it = el && el.closest(".ld-tile, .tile, .rows li");
+  return it ? { it, top: it.getBoundingClientRect().top } : null;
+}
+function applyZoom(key, z) {
+  const [lo, hi] = ZOOM[key];
+  z = Math.max(lo, Math.min(hi, z));
+  zoom[key] = z;
+  if (key === "rack" || key === "stack") { api.setShelfZoom(z); return; }
+  const a = anchor();
+  if (key === "covers") document.body.style.setProperty("--ldz", z.toFixed(3));
+  else if (key === "list") document.body.style.setProperty("--ldzl", z.toFixed(3));
+  else if (key === "wall") grid.style.setProperty("--cols", String(wallCols()));
+  if (a) {
+    const dy = a.it.getBoundingClientRect().top - a.top;
+    if (key === "wall") wall.scrollTop += dy; else window.scrollBy(0, dy);
+  }
+}
+/* Put each view's saved zoom back (on the way in), or everything to normal (on the way out). */
+function restoreZoom(on, m = api.mode()) {
+  api.setShelfZoom(on && (m === "rack" || m === "stack") ? zoom[m] : 1);
+  document.body.style.setProperty("--ldz", String(zoom.covers));
+  document.body.style.setProperty("--ldzl", String(zoom.list));
 }
 function pinchStart(src) {
   if (pz.on || st.menu || api.isFocused()) return false;
   sw = null; multi = true;
   api.cancelDrag();
-  pz.on = true; pz.src = src; pz.r = 1;
-  pz.el = zoomTarget();
-  if (pz.el) {
-    pz.el.style.transition = "none";
-    /* Scale around the middle of what's on screen */
-    const r = pz.el.getBoundingClientRect();
-    const oy = Math.max(0, Math.min(r.height, innerHeight / 2 - r.top));
-    pz.el.style.transformOrigin = "50% " + oy.toFixed(0) + "px";
-  }
+  pz.on = true; pz.src = src; pz.r = 1; pz.key = zkey(); pz.z0 = zoom[pz.key];
   return true;
 }
 function pinchMove(r) {
   if (!pz.on) return;
   pz.r = r;
-  const sc = st.wall ? Math.max(0.9, Math.min(2.4, r)) : Math.max(0.35, Math.min(1.15, r));
-  if (pz.el) pz.el.style.transform = "scale(" + sc.toFixed(3) + ")";
-  if (pz.el && !st.wall) pz.el.style.opacity = String(Math.min(1, 0.4 + sc * 0.6).toFixed(2));
+  applyZoom(pz.key, pz.z0 * r);
 }
 function pinchEnd() {
   if (!pz.on) return;
+  pz.on = false; pz.src = "";
   pinchT = performance.now();
-  pz.on = false; pz.lastSrc = pz.src; pz.src = "";
-  const el = pz.el, r = pz.r; pz.el = null;
-  const reset = () => { if (!el) return; el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; el.style.transformOrigin = ""; };
-  /* A trackpad pinch is a smaller movement than two fingers on glass, so it needs less. */
-  const soft = pz.lastSrc === "wheel";
-  if (!st.wall && r < (soft ? 0.92 : 0.85)) { reset(); openWall(); return; }
-  if (st.wall && r > (soft ? 1.08 : 1.18)) { reset(); closeWall(true); return; }
-  /* Not far enough: spring back */
-  if (el) { el.style.transition = "transform .25s ease-out, opacity .25s"; el.style.transform = "scale(1)"; el.style.opacity = ""; setTimeout(reset, 260); }
+  api.setMeta("ldZoom", { ...zoom });
 }
 
-let sw = null, multi = false, t0d = 0;
+let sw = null, multi = false, t0d = 0, pinchT = 0;
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 addEventListener("touchstart", (e) => {
   if (!st.on || st.menu) return;
@@ -230,7 +243,6 @@ document.addEventListener("gesturechange", (e) => { if (!st.on) return; e.preven
 document.addEventListener("gestureend", (e) => { if (!st.on) return; e.preventDefault(); if (pz.src === "gesture") pinchEnd(); }, { passive: false });
 
 /* Other browsers' trackpad pinch: ctrl+wheel. It ends when the wheel goes quiet. */
-let pinchT = 0;
 addEventListener("wheel", (e) => {
   if (!st.on) return;
   /* While a pinch is going, and just after, stray scroll events don't move the records. */
@@ -239,9 +251,9 @@ addEventListener("wheel", (e) => {
   e.preventDefault(); e.stopPropagation();
   if (!pz.on && !pinchStart("wheel")) return;
   if (pz.src !== "wheel") return;
-  /* A Mac trackpad sends many tiny steps, with short pauses mid-pinch: amplify them, and wait a beat before calling it done. */
+  /* A Mac trackpad sends many tiny steps, with short pauses mid-pinch: wait a beat before calling it done. */
   const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-  pinchMove(pz.r * Math.exp(-dy * 0.02));
+  pinchMove(pz.r * Math.exp(-dy * 0.012));
   clearTimeout(pz.timer);
   pz.timer = setTimeout(pinchEnd, 420);
 }, { capture: true, passive: false });
@@ -266,7 +278,7 @@ function openWall() {
   if (st.wall) return;
   closeCard();
   const list = api.list();
-  grid.style.setProperty("--cols", String(Math.max(4, Math.round(Math.sqrt(list.length * innerWidth / Math.max(1, innerHeight))))));
+  grid.style.setProperty("--cols", String(wallCols()));
   grid.innerHTML = list.map((r) => '<button class="ld-tile" type="button" style="' + api.sizeVars(r) + '" data-id="' + esc(r.id) + '" aria-label="' + esc(api.label(r)) + '">' + api.art(r) + "</button>").join("");
   api.hydrate(grid);
   st.wall = true;
@@ -310,15 +322,16 @@ function menu() {
     '<h3>Lights down</h3><p class="aside">' + esc(pick(ASIDES)) + "</p>" +
     '<div class="ld-views" role="group" aria-label="View">' + MODES.map((x) => '<button type="button" data-mode="' + x + '" aria-pressed="' + (x === m) + '">' + NAMES[x] + "</button>").join("") + "</div>" +
     '<div class="opts">' +
-    '<button class="btn cool" type="button" data-act="wall">The whole wall<i>pinch in</i></button>' +
+    (st.wall ? '<button class="btn cool" type="button" data-act="unwall">Back to the ' + NAMES[m] + "<i>off the wall</i></button>"
+      : '<button class="btn cool" type="button" data-act="wall">The whole wall<i>every record</i></button>') +
     '<button class="btn" type="button" data-act="help">How this works<i>3 steps</i></button>' +
     '<button class="btn go" type="button" data-act="up">Lights up<i>back to the app</i></button>' +
     "</div>");
 }
 const STEPS = [
   { h: "Swipe to change view", p: "Swipe in from either edge to go Rack, Stack, Covers, List. Outside the Rack, a sideways swipe anywhere works too." },
-  { h: "Pinch for the whole wall", p: "Pinch in and the view shrinks down to the whole wall, every record at once. Tap one, or pinch out, to dive back in. On a computer, pinch the trackpad or press W." },
-  { h: "I'm the light switch", p: "Tap me for help, to pick a view, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
+  { h: "Pinch to zoom", p: "Pinch out to get closer to the records, pinch in to see more of them at once. Works in every view, and on the whole wall (tap me for that)." },
+  { h: "I'm the light switch", p: "Tap me for the whole wall, help, a view, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
 ];
 function intro(i) {
   st.intro = i;
@@ -332,10 +345,11 @@ function intro(i) {
 }
 card.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.mode) { closeCard(); setMode(b.dataset.mode); return; }
+  if (b.dataset.mode) { closeCard(); closeWall(); setMode(b.dataset.mode); return; }
   if (b.dataset.intro) { intro(Number(b.dataset.intro)); return; }
   const a = b.dataset.act;
   if (a === "wall") { closeCard(); openWall(); }
+  else if (a === "unwall") { closeCard(); closeWall(true); }
   else if (a === "help") intro(0);
   else if (a === "up") { closeCard(); leave(); }
   else if (a === "skip" || a === "done") closeCard();

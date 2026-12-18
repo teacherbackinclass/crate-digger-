@@ -6,7 +6,7 @@ import { initBuddy, setBuddySound, lineFor } from "./buddy.js";
 import { findTown, weatherNow } from "./weather.js";
 import { recommend, describe, weatherGreeting } from "./moment.js";
 
-const VERSION = "2.9.0";
+const VERSION = "2.9.1";
 
 /* =================== State =================== */
 let records = [];
@@ -1115,6 +1115,8 @@ function showView(v) {
   window.scrollTo(0, 0);
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
+/* The Crate Digger wordmark doubles as a shortcut to Scan */
+$("home-link").addEventListener("click", (e) => { e.preventDefault(); showView("scan"); });
 $("nav").addEventListener("click", (e) => { const b = e.target.closest(".nav-btn"); if (b) showView(b.dataset.view); });
 
 function renderAll() {

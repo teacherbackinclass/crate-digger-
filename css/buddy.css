@@ -132,20 +132,20 @@
 .buddy[class*="dance-"] .grooves { animation-duration: .7s; }
 
 /* Hard rock: headbang, hand in the air, stomping */
-.buddy.dance-rock .buddy-body { animation: bang .36s cubic-bezier(.5,0,.3,1) infinite; }
-.buddy.dance-rock .arm-r { animation: none; transform: rotate(-150deg); }
-.buddy.dance-rock .arm-l { animation: pumpfist .36s ease-in-out infinite; }
-.buddy.dance-rock .leg-l { animation: stomp .72s ease-in-out infinite; }
+.buddy.dance-headbang .buddy-body { animation: bang .36s cubic-bezier(.5,0,.3,1) infinite; }
+.buddy.dance-headbang .arm-r { animation: none; transform: rotate(-150deg); }
+.buddy.dance-headbang .arm-l { animation: pumpfist .36s ease-in-out infinite; }
+.buddy.dance-headbang .leg-l { animation: stomp .72s ease-in-out infinite; }
 @keyframes bang { 0%, 100% { transform: rotate(-6deg) translateY(0); } 45% { transform: rotate(16deg) translate(4px, 6px) scale(1, .93); } }
 @keyframes pumpfist { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(28deg); } }
 @keyframes stomp { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-24deg) translateY(-4px); } 50% { transform: rotate(0); } }
 
 /* Latin: salsa, quick-quick-slow, hips leading, arms out */
-.buddy.dance-latin .buddy-body { animation: salsa 1.3s ease-in-out infinite; }
-.buddy.dance-latin .arm-l { animation: salsaL 1.3s ease-in-out infinite; }
-.buddy.dance-latin .arm-r { animation: salsaR 1.3s ease-in-out infinite; }
-.buddy.dance-latin .leg-l { animation: salsaStepL 1.3s ease-in-out infinite; }
-.buddy.dance-latin .leg-r { animation: salsaStepR 1.3s ease-in-out infinite; }
+.buddy.dance-salsa .buddy-body { animation: salsa 1.3s ease-in-out infinite; }
+.buddy.dance-salsa .arm-l { animation: salsaL 1.3s ease-in-out infinite; }
+.buddy.dance-salsa .arm-r { animation: salsaR 1.3s ease-in-out infinite; }
+.buddy.dance-salsa .leg-l { animation: salsaStepL 1.3s ease-in-out infinite; }
+.buddy.dance-salsa .leg-r { animation: salsaStepR 1.3s ease-in-out infinite; }
 @keyframes salsa {
   0% { transform: translateX(0) rotate(0); } 12% { transform: translateX(-9px) rotate(-7deg); } 25% { transform: translateX(-4px) rotate(-2deg); }
   37% { transform: translateX(0) rotate(0); } 50% { transform: translateX(0) rotate(0); }
@@ -157,11 +157,11 @@
 @keyframes salsaStepR { 0%, 50%, 87%, 100% { transform: rotate(0); } 62% { transform: rotate(-18deg); } }
 
 /* Jazz: swing, bounce on the off-beat, Charleston kicks */
-.buddy.dance-jazz .buddy-body { animation: swingbob .56s ease-in-out infinite; }
-.buddy.dance-jazz .leg-l { animation: kickL 1.12s ease-in-out infinite; }
-.buddy.dance-jazz .leg-r { animation: kickR 1.12s ease-in-out infinite; }
-.buddy.dance-jazz .arm-l { animation: swingL 1.12s ease-in-out infinite; }
-.buddy.dance-jazz .arm-r { animation: swingR 1.12s ease-in-out infinite; }
+.buddy.dance-swing .buddy-body { animation: swingbob .56s ease-in-out infinite; }
+.buddy.dance-swing .leg-l { animation: kickL 1.12s ease-in-out infinite; }
+.buddy.dance-swing .leg-r { animation: kickR 1.12s ease-in-out infinite; }
+.buddy.dance-swing .arm-l { animation: swingL 1.12s ease-in-out infinite; }
+.buddy.dance-swing .arm-r { animation: swingR 1.12s ease-in-out infinite; }
 @keyframes swingbob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
 @keyframes kickL { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(42deg); } }
 @keyframes kickR { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-42deg); } }
@@ -244,13 +244,18 @@
 @keyframes gaze { 0%, 100% { transform: rotate(-6deg) translateY(3px); } 50% { transform: rotate(6deg) translateY(5px); } }
 @keyframes limp { 0%, 100% { rotate: -6deg; } 50% { rotate: 6deg; } }
 
-/* Air guitar: lean back, one hand on the neck, the other strumming */
-.buddy.dance-airguitar .buddy-body { animation: lean .72s ease-in-out infinite; }
-.buddy.dance-airguitar .arm-r { animation: none; transform: rotate(-75deg); }
-.buddy.dance-airguitar .arm-l { animation: strum .18s ease-in-out infinite alternate; }
-.buddy.dance-airguitar .leg-r { transform: rotate(-20deg); }
-@keyframes lean { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(-16deg) translateY(3px); } }
-@keyframes strum { from { transform: rotate(-150deg); } to { transform: rotate(-115deg); } }
+/* Air drums: sticks going left-right on the snare, a crash every bar, right foot on the kick */
+.buddy.dance-airdrums .buddy-body { animation: drumnod .4s ease-in-out infinite; }
+.buddy.dance-airdrums .arm-l { animation: stickL .4s ease-in-out infinite; }
+.buddy.dance-airdrums .arm-r { animation: stickR 1.6s ease-in-out infinite; }
+.buddy.dance-airdrums .leg-r { animation: kickdrum .4s ease-in-out infinite; }
+@keyframes drumnod { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(4px) rotate(2deg) scale(1, .97); } }
+@keyframes stickL { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(35deg); } }
+@keyframes stickR {
+  0%, 50% { transform: rotate(-40deg); } 12.5%, 37.5% { transform: rotate(10deg); } 25% { transform: rotate(-40deg); }
+  62.5% { transform: rotate(10deg); } 80% { transform: rotate(-150deg); } 88% { transform: rotate(-110deg); } 100% { transform: rotate(-40deg); }
+}
+@keyframes kickdrum { 0%, 60%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg) translateY(-3px); } }
 
 /* Mambo shimmy: shoulders going, arms out */
 .buddy.dance-shimmy .buddy-body { animation: shimmy .14s linear infinite alternate, sway 1.4s ease-in-out infinite; }
@@ -390,3 +395,6 @@ body.lights-down .seek-bar, body.lights-down .seek-tag { display: none !importan
 .rows li.seek-host { position: relative; }
 .rows li.seek-host .art { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .seek-peek-in { animation: none; } }
+
+/* Landscape phones: a tall bubble scrolls inside itself rather than running off the screen. */
+.say { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

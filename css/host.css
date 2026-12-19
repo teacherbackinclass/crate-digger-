@@ -54,7 +54,7 @@ body.hosting .shelf-frost { pointer-events: none; }
 .hs-x:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
 
 /* The route as three stops on a line */
-.hs-route { list-style: none; margin: 2px 0 0; padding: 0 34px 0 0; display: flex; align-items: center; gap: 0; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #8a7385; }
+.hs-route { list-style: none; margin: 2px 0 0; padding: 0 46px 0 0; display: flex; align-items: center; gap: 0; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #8a7385; }
 .hs-route li { display: flex; align-items: center; gap: 5px; flex: 1; white-space: nowrap; }
 .hs-route li + li::before { content: ""; flex: 1; min-width: 8px; height: 0; border-top: 2px dotted rgba(13,5,17,.3); margin-right: 5px; }
 .hs-route i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--cream); flex: none; }
@@ -159,3 +159,22 @@ body.hosting .shelf-frost { pointer-events: none; }
 body.hosting .hs-room:not([hidden]) ~ .hs-note { max-height: calc(100dvh - var(--top, 54px) - 240px); }
 
 @media (prefers-reduced-motion: reduce) { .hs-room.in, .hs-room.leave { transition: none; } .hs-room.spinning .hs-disc { animation: none; } }
+
+/* Landscape phones: the card moves to the right-hand side at full height, so Keep it / Swap it are
+   always on screen and the pulled-out record stays visible beside it. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hs-note, body.hosting .hs-room:not([hidden]) ~ .hs-note {
+    left: auto; right: max(12px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); bottom: auto;
+    width: min(400px, 46vw); max-height: calc(100dvh - 20px); transform: none; gap: 6px; padding: 12px 14px 14px;
+    animation-name: hsinside;
+  }
+  .hs-note.out { animation-name: hsoutside; }
+  .hs-note h3 { font-size: 1.25rem; }
+  .hs-note p { font-size: .92rem; }
+  .hs-opts .btn { min-height: 44px; }
+  /* the pulled-out record sits in the space to the left of the card */
+  body.hosting .shelf-focus { place-items: center; padding: 0 calc(min(400px, 46vw) + 24px) 0 max(12px, env(safe-area-inset-left, 0px)); }
+  body.hosting .shelf-focus .insp-stage { width: calc(min(34vw, calc(100dvh - 70px), 300px) * var(--k, 1)); }
+}
+@keyframes hsinside { from { transform: translateX(30px); opacity: 0; } }
+@keyframes hsoutside { to { transform: translateX(20px); opacity: 0; } }

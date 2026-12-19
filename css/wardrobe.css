@@ -120,3 +120,15 @@ body.wd-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .outfit *, .spindle.gift .sticker::after, .spindle.backup-due .sticker::before, .wd-card, .wd-mirror .outfit { animation: none !important; transition: none !important; }
 }
+
+/* Landscape phones: the whole sheet scrolls as one, Done stays pinned at the top, and Spindle's mirror
+   shrinks, so every piece can be reached. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .wd-card { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; max-height: calc(100dvh - 10px); width: min(760px, 100%); }
+  .wd-top { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 10px 16px 6px; }
+  .wd-top h2 { font-size: 1.25rem; }
+  .wd-stage { grid-template-columns: 84px 1fr; padding: 2px 16px 6px; }
+  .wd-mirror { width: 84px; height: 84px; }
+  .wd-mirror svg { width: 54px; }
+  .wd-grid { overflow: visible; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+}

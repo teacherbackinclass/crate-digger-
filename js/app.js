@@ -14,9 +14,10 @@ import { initLighting, lighting } from "./lighting.js";
 import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustClock, idleDays } from "./dust.js";
 import { initNowPlaying, nowPlaying } from "./nowplaying.js";
 import { factFor } from "./facts.js";
+import * as notice from "./notice.js";
 import { initBackup, backup } from "./backup.js";
 
-const VERSION = "2.17.0";
+const VERSION = "2.18.0";
 
 /* =================== State =================== */
 let records = [];
@@ -1139,7 +1140,7 @@ async function saveBackup() {
   const photos = await db.all("photos");
   const packed = [];
   for (const p of photos) packed.push({ id: p.id, data: await blobToDataURL(p.blob) });
-  const json = JSON.stringify({ app: "crate-digger", version: 2, exportedAt: new Date().toISOString(), records, photos: packed, wardrobe: wardrobe.dump() });
+  const json = JSON.stringify({ app: "crate-digger", version: 2, exportedAt: new Date().toISOString(), records, photos: packed, wardrobe: wardrobe.dump(), playLog });
   const how = await saveFile("crate-digger-backup-" + stamp() + ".json", json, "application/json");
   msg.textContent = how === "cancelled" ? "" : "Backup of " + records.length + " records and " + packed.length + " photos " + (how === "shared" ? "ready." : "downloaded.");
   if (how !== "cancelled") {
@@ -1166,6 +1167,7 @@ $("restore-file").addEventListener("change", async (e) => {
     }
     await db.putMany("records", data.records.filter((r) => r && r.id && r.source));
     if (data.wardrobe) wardrobe.restore(data.wardrobe);
+    if (Array.isArray(data.playLog)) { playLog = notice.mergeLogs(playLog, data.playLog); db.setMeta("playLog", playLog).catch(() => {}); }
     msg.textContent = "Restored " + added + " new and " + updated + " updated records.";
     scheduleRender(); refreshDatalists();
   } catch (err) { msg.textContent = "That file isn't a Crate Digger backup."; }
@@ -1243,6 +1245,30 @@ function markPlayed(r) {
   if (ui.sheetId === r.id) renderSheet();
   if (ui.focusId === r.id) renderFocusDetails();
   wardrobe.played(r, before.last, before.plays, r.addedAt);
+  /* Spindle's diary: what went on, and anything worth saying about it when the needle drops */
+  playLog = notice.addPlay(playLog, r.id, r.lastPlayed);
+  db.setMeta("playLog", playLog).catch(() => {});
+  const n = notice.onPlay(r, before, records, playLog);
+  playNote = n ? { id: r.id, line: n.line, at: Date.now() } : null;
+  if (n) saveNoticed();
+}
+/* What he's said lately, kept so lines stay fresh between visits */
+function saveNoticed() { noticed.__recent = notice.remember(); db.setMeta("noticed", noticed).catch(() => {}); }
+let playLog = [], playNote = null, noticed = {};
+/* The line for the needle drop, if one is waiting for this record (taken once) */
+function takePlayNote(r) {
+  const n = playNote;
+  playNote = null;
+  return n && n.id === r.id && Date.now() - n.at < 20000 ? n.line : "";
+}
+/* Something about your listening lately that he hasn't said in a fortnight, or "" */
+function listeningLine() {
+  const n = notice.fresh(notice.standing(records, playLog), noticed);
+  if (!n) return "";
+  noticed[n.key] = new Date().toISOString();
+  noticed.__lastKind = n.key.split(":")[0];
+  saveNoticed();
+  return n.line;
 }
 function playedLine(r) {
   if (!r.plays) return "0 times. Spindle hasn't put it on yet.";
@@ -1318,6 +1344,12 @@ function greetLine() {
   if (gap >= 10) return say(gap) + " days since anything went on the platter. Not judging. Counting, though.";
   const haul = records.filter((r) => r.addedAt && now - new Date(r.addedAt).getTime() < DAY).length;
   if (haul >= 3) return say(haul) + " new ones since yesterday. Somebody went digging.";
+  /* A remark on your listening, at most once a day */
+  const today = new Date().toDateString();
+  if (noticed.__day !== today) {
+    const line = listeningLine();
+    if (line) { noticed.__day = today; db.setMeta("noticed", noticed).catch(() => {}); return line; }
+  }
   if (weather) return weatherGreeting(weather, h, townShort());
   if (h >= 0 && h < 5) return pick(["Past midnight. Headphones, maybe.", "Late one. Something quiet, for the neighbours' sake."]);
   if (h < 11) return pick(["Morning. Coffee first, then something gentle.", "Early. The good records are still waking up."]);
@@ -1358,6 +1390,10 @@ async function boot() {
     await migrateV1();
     for (const k of ["token", "username"]) settings[k] = await db.getMeta(k, settings[k]);
     records = await db.all("records");
+    playLog = await db.getMeta("playLog", null);
+    if (!Array.isArray(playLog)) { playLog = notice.seedLog(records); db.setMeta("playLog", playLog).catch(() => {}); }
+    noticed = (await db.getMeta("noticed", null)) || {};
+    notice.recall(noticed.__recent);
   } catch (e) {
     banner("This browser won't let Crate Digger save data (private browsing?). Records will disappear when you close it.");
   }
@@ -1502,6 +1538,8 @@ initBuddy({
   },
   /* "Tell me something": one fact about a record, from what the app already knows */
   fact: (r) => factFor(r, records),
+  /* "Tell me something" sometimes: what he's noticed about your listening */
+  listening: listeningLine,
   wardrobe,
   backup
 });
@@ -1556,6 +1594,8 @@ $("ld-enter").addEventListener("click", () => lightsDown.enter());
 /* Listening mode: the turntable that opens when you put a record on */
 initListen({
   sizeOf,
+  /* What Spindle has noticed about this play (a run of one genre, an old favourite back), if anything */
+  playNote: takePlayNote,
   hue: (r) => hue(r.artist + r.title),
   artist: displayArtist,
   coverUrl: async (r) => (r.photoFront ? await photoUrl(r.photoFront) : r.cover || ""),

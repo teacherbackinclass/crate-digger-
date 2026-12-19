@@ -78,7 +78,7 @@ html.ls-open, html.ls-open body { overflow: hidden; }
 .ls-sleeve { position: absolute; z-index: 5; --d: calc(64cqw * var(--k, 1)); left: calc(40cqw - var(--d) / 2); top: calc(40cqw - var(--d) / 2); width: var(--d); height: var(--d);
   border-radius: 1cqw; border: .6cqw solid var(--line); background-color: var(--hue, var(--tangerine)); background-size: cover; background-position: center;
   box-shadow: 1cqw 1.2cqw 0 rgba(13,5,17,.55); transform: translateY(-5cqw); transition: transform .55s cubic-bezier(.5,0,.3,1), opacity .4s .15s; }
-.ls.landed .ls-sleeve { transform: translate(70cqw, -30cqw) rotate(14deg); opacity: 0; }
+.ls.landed .ls-sleeve { transform: translate(70cqw, -30cqw) rotate(14deg); opacity: 0; pointer-events: none; }
 
 /* Speed and the start light */
 .ls-speed { position: absolute; left: 4cqw; bottom: 3.4cqw; display: flex; gap: 1.2cqw; z-index: 4; }

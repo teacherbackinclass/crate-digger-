@@ -354,7 +354,7 @@ function speak(html, opts, hold) {
 /* ---------- The ✕: send him back to the corner from anywhere ---------- */
 const shoo = $("shoo");
 function placeShoo() {
-  if (!B.out) { shoo.hidden = true; return; }
+  if (!B.out || buddy.hidden) { shoo.hidden = true; return; }
   shoo.hidden = false;
   /* On the bubble's corner while he's talking, otherwise just above his head */
   const r = say.hidden ? null : say.getBoundingClientRect();
@@ -589,11 +589,57 @@ function callOut(text, x, y) {
   seekTag.classList.remove("pop"); void seekTag.offsetWidth; seekTag.classList.add("pop");
   clearTimeout(tagT); tagT = setTimeout(() => { seekTag.hidden = true; }, 1400);
 }
+/* His head peeking out from behind the hiding record: off the top, or out of one side at the middle or the
+   bottom, picked at random each game. It's drawn over the page and clipped at the record's edge, so it reads as
+   being behind the sleeve, and follows the record as the shelf moves. Tapping it counts as finding him. */
+const peek = document.createElement("button");
+peek.type = "button"; peek.className = "seek-peek"; peek.hidden = true; peek.setAttribute("aria-label", "Spindle, peeking out");
+{
+  const art = sticker.querySelector("svg").cloneNode(true);
+  art.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  const inner = document.createElement("span"); inner.className = "seek-peek-in"; inner.appendChild(art);
+  peek.appendChild(inner);
+}
+document.body.appendChild(peek);
+function placePeek(el, spot) {
+  /* In Covers, peek from behind the sleeve itself, not its caption */
+  el = el && (el.querySelector("[data-flip]") || el);
+  const R = el && el.getBoundingClientRect();
+  if (!R || !R.width || R.bottom < 0 || R.top > innerHeight || R.right < 0 || R.left > innerWidth || (el.closest("details") && !el.closest("details").open)) { peek.hidden = true; return; }
+  const w = Math.round(Math.max(40, Math.min(58, R.height * 0.3))), h = Math.round(w * 140 / 120);
+  /* On the Rack and Stack he stays inside the shelf's box */
+  const box = el.closest("#shelf") ? el.closest("#shelf").getBoundingClientRect() : { left: 0, right: innerWidth };
+  let x, y, clip, tilt;
+  /* Never peek off the edge of the screen: use the other side if there's no room */
+  let side = spot.side;
+  if (side < 0 && R.left - w * 0.6 < box.left) side = 1;
+  else if (side > 0 && R.right + w * 0.6 > box.right) side = -1;
+  spot = { where: spot.where, side };
+  if (spot.where === "top") {
+    x = (spot.side > 0 ? R.right - w * 0.95 : R.left - w * 0.05); y = R.top - h * 0.42;
+    clip = "inset(0 0 " + Math.max(0, y + h - R.top) + "px 0)"; tilt = spot.side * 8;
+  } else {
+    y = spot.where === "middle" ? R.top + R.height / 2 - h * 0.45 : R.bottom - h * 0.8;
+    if (spot.side > 0) { x = R.right - w * 0.5; clip = "inset(0 0 0 " + Math.max(0, R.right - x) + "px)"; }
+    else { x = R.left - w * 0.5; clip = "inset(0 " + Math.max(0, x + w - R.left) + "px 0 0)"; }
+    tilt = spot.side * 16;
+  }
+  peek.hidden = false;
+  peek.style.width = w + "px"; peek.style.height = h + "px";
+  peek.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+  peek.style.clipPath = peek.style.webkitClipPath = clip;
+  peek.style.setProperty("--tilt", tilt + "deg");
+}
 function seek(r) {
   return new Promise((res) => {
     const mode = api.mode();
-    let looks = 0;
+    let looks = 0, raf = 0;
+    const spot = { where: pick(["top", "middle", "bottom"]), side: Math.random() < 0.5 ? -1 : 1 };
+    const follow = () => { placePeek(api.elementFor(r), spot); raf = requestAnimationFrame(follow); };
+    follow();
+    peek.onclick = (e) => { e.preventDefault(); e.stopPropagation(); looks++; end({ found: true, looks }); };
     const end = (v) => {
+      cancelAnimationFrame(raf); peek.hidden = true; peek.onclick = null;
       document.removeEventListener("click", onTap, true);
       clearInterval(tick);
       seekBar.hidden = true;
@@ -601,7 +647,7 @@ function seek(r) {
       res(v);
     };
     function onTap(e) {
-      if (e.target.closest(".seek-bar")) return;
+      if (e.target.closest(".seek-bar, .seek-peek")) return;
       const hit = api.recordAt(e.target);
       if (!hit) return;
       if ((mode === "rack" || mode === "stack") && api.shelf.dragging) return;

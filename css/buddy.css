@@ -375,3 +375,9 @@ details.group > summary.pointed { background: var(--mustard); color: var(--ink);
 .seek-bar .btn { font-family: var(--font-body); }
 body.lights-down .seek-bar, body.lights-down .seek-tag { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .seek-wobble { animation: none; outline: 3px dashed var(--mustard); outline-offset: 2px; } }
+/* His head peeking out from behind the hiding record */
+.seek-peek { position: fixed; left: 0; top: 0; z-index: 3050; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.seek-peek-in { display: block; width: 100%; height: 100%; transform: rotate(var(--tilt, 0deg)); transform-origin: 50% 70%; animation: peekbob 2.6s ease-in-out infinite; }
+.seek-peek svg { display: block; width: 100%; height: 100%; }
+@keyframes peekbob { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 0 -3px; } 90% { translate: 0 1px; } }
+@media (prefers-reduced-motion: reduce) { .seek-peek-in { animation: none; } }

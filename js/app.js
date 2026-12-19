@@ -11,7 +11,7 @@ import { feel } from "./feel.js";
 import { initHost, host } from "./host.js";
 import { initWardrobe, wardrobe } from "./wardrobe.js";
 import { initLighting, lighting } from "./lighting.js";
-import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustClock } from "./dust.js";
+import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustClock, idleDays } from "./dust.js";
 import { initNowPlaying, nowPlaying } from "./nowplaying.js";
 import { factFor } from "./facts.js";
 
@@ -1409,6 +1409,11 @@ async function boot() {
   }
 }
 
+/* The records in Covers or List, in the order they're shown (for hide and seek) */
+function seekEls() {
+  return settings.mode === "covers" ? [...document.querySelectorAll("#covers [data-flip]")] : [...document.querySelectorAll("#list li > [data-open]")];
+}
+
 /* Spindle the buddy: what he's allowed to see and do in the app */
 initBuddy({
   stage: shelfStage, shelf,
@@ -1448,6 +1453,38 @@ initBuddy({
   lightsDown() { if (ui.view !== "collection") showView("collection"); lightsDown.enter(); },
   host() { if (ui.view !== "collection") showView("collection"); host.start(); },
   setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); },
+  /* Hide and seek. Where he hides: one of the dustiest, longest-ignored records in the view, never twice running. */
+  hideSpot(skipId) {
+    const pool = (settings.mode === "rack" || settings.mode === "stack" ? shelfList : seekEls().map((el) => byId(el.dataset.flip || el.dataset.open))).filter(Boolean);
+    const opts = pool.filter((r) => r.id !== skipId);
+    if (!opts.length) return null;
+    const top = opts.map((r) => ({ r, k: dustOf(r) * 1000 + idleDays(r) })).sort((a, b) => b.k - a.k).slice(0, Math.max(3, Math.ceil(opts.length * 0.15)));
+    return pick(top).r;
+  },
+  /* The record (and its place in the view's order) under a tap, or null */
+  recordAt(t) {
+    const rk = t.closest && t.closest("#shelf .rk");
+    if (rk) { const i = Number(rk.dataset.i); return shelfList[i] ? { record: shelfList[i], index: i } : null; }
+    const el = t.closest && (t.closest("#covers .tile") || t.closest("#list li"));
+    if (!el) return null;
+    const key = el.querySelector(el.matches(".tile") ? "[data-flip]" : ":scope > [data-open]");
+    const r = key && byId(key.dataset.flip || key.dataset.open);
+    return r ? { record: r, index: seekEls().indexOf(key) } : null;
+  },
+  seekIndex(r) { return settings.mode === "rack" || settings.mode === "stack" ? shelfList.indexOf(r) : seekEls().findIndex((el) => (el.dataset.flip || el.dataset.open) === r.id); },
+  seekCount() { return settings.mode === "rack" || settings.mode === "stack" ? shelfList.length : seekEls().length; },
+  elementFor(r) {
+    if (settings.mode === "rack" || settings.mode === "stack") { const i = shelfList.indexOf(r); return i < 0 ? null : shelfStage.querySelector('.rk[data-i="' + i + '"]'); }
+    if (settings.mode === "covers") { const f = document.querySelector('#covers [data-flip="' + CSS.escape(r.id) + '"]'); return f && f.closest(".tile"); }
+    const b = document.querySelector('#list li > [data-open="' + CSS.escape(r.id) + '"]'); return b && b.closest("li");
+  },
+  /* How long it's waited, for when he's found behind it */
+  waitLine(r) {
+    if (!r.plays) return r.addedAt && Date.now() - new Date(r.addedAt) > 30 * DAY ? "Never played. It's been here since " + new Date(r.addedAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) + "." : "Not played yet. Good place to hide.";
+    const w = dustWords(r);
+    if (!r.lastPlayed) return "Played " + (r.plays === 1 ? "once" : r.plays + " times") + ", not lately." + (w ? " " + w + " on the sleeve, too." : "");
+    return "Last played " + ago(r.lastPlayed) + "." + (w ? " " + w + " on the sleeve, too." : "");
+  },
   /* "Tell me something": one fact about a record, from what the app already knows */
   fact: (r) => factFor(r, records),
   wardrobe

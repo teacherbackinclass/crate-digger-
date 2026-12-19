@@ -466,7 +466,7 @@ async function menu(aside) {
      "Pick me a record", which heads to the Collection first. The rest open small submenus with a ‹ back arrow. */
   const here = api.inCollection && api.inCollection();
   const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || sugg || greeting()) + "</p>", [
-    n ? { label: here ? ROUTINE[api.mode()] || "Pick me a record" : "Pick me a record", value: "pick", cls: "go", hint: api.weather() ? "time + weather" : "for right now" } : null,
+    n ? { label: here ? ROUTINE[api.mode()] || "Pick me a record" : "Pick me a record", value: "pick", cls: "go", hint: "weather + time" } : null,
     { label: "Liner notes", value: "notes", cls: "cool", hint: n ? "facts + how-to" : "how this works" },
     { label: "Hang with Spindle", value: "hang", cls: "hot", hint: "dress me, dance" },
     { label: "Not now", value: "none", hint: "back to the wall" }
@@ -488,10 +488,10 @@ function submenu(title, line, opts) {
 /* ---------- Pick me a record ---------- */
 /* One picker: he does the view's routine and lands on a record that suits the hour (and the weather, with a
    town set), then says why. Turn it down and he goes again for the next best fit. */
-const ROUTINE = { rack: "Run the rack", stack: "Spin the stack", covers: "Plinko the covers", list: "Pick from the list" };
-async function pickForNow() {
+const ROUTINE = { rack: "Run the rack", stack: "Spin the stack", covers: "Drop the disc", list: "Pick the list" };
+async function pickForNow(random) {
   aimSkip = new Set(lastPick != null ? [lastPick] : []);
-  aim = api.recommend(aimSkip);
+  aim = random ? null : api.recommend(aimSkip);
   /* Nothing suits the moment? He falls back to a fair random pick. */
   await api.prepare(!!aim);
   await sleep(reduced ? 0 : 250);
@@ -530,7 +530,7 @@ const TIPS = [
   { h: "Scan it in", p: "Point the camera at the barcode on the back. I'll find it on Discogs. Already got it? I'll say so." },
   { h: "Four ways to look", p: "Rack is spines on a shelf, Stack flips through like a crate, Covers is the fronts in a grid, and List is everything by category." },
   { h: "Pull one out", p: "Tap a spine or a cover to pull it out. Tap the sleeve to turn it over. Put it on starts the turntable and counts a play." },
-  { h: "Tap me", p: "My first button picks you a record for right now, in whichever view you're in. I'll also tell you something about one, dance, or host a Curator's Route." }
+  { h: "Tap me", p: "My first button picks you a record for right now, in whichever view you're in. I'll also tell you something about one, dance, play hide and seek, or host a Curator's Route." }
 ];
 async function howTo() {
   for (let i = 0; i < TIPS.length;) {
@@ -546,38 +546,155 @@ async function howTo() {
 
 /* ---------- Hang with Spindle ---------- */
 async function hangMenu(line) {
-  const wd = api.wardrobe, wsg = wd && wd.suggestion();
+  const wd = api.wardrobe, wsg = wd && wd.suggestion(), n = api.count();
   const c = await submenu("Hang with Spindle", line || pick(["I'm free. Mostly.", "What'll it be?", "I don't have plans."]), [
     { label: "Dance for me", value: "dance", cls: "go", hint: "pick a genre" },
+    n >= 2 ? { label: "Hide and seek", value: "seek", cls: "cool", hint: "find me" } : null,
+    n ? { label: "Surprise me", value: "random", hint: "totally random" } : null,
     wd ? { label: "Wardrobe", value: "wardrobe", cls: "hot", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
-    api.count() >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "cool", hint: "I host 3 records" } : null,
-    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
-    { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches + needle" }
+    n >= 3 && api.host ? { label: "Curator's Route", value: "host", hint: "I host 3 records" } : null
   ]);
   if (c === "back") return menu();
   if (c === "dance") return danceMenu();
+  if (c === "seek") return hideAndSeek();
+  if (c === "random") return pickForNow(true);
   if (c === "host") {
     await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
     await stickBack();
     api.host();
     return;
   }
-  if (c === "wardrobe") {
-    await speak("<p>" + esc(pick(["Let's see what's in the crate.", "Dress me. Within reason.", "Wardrobe. Mind the cape."])) + "</p>", null, 1100);
-    await stickBack();
-    wd.open();
-    return;
-  }
-  if (c === "lights") {
-    await speak("<p>" + esc(pick(["Alright. Just you and the records.", "Dimming it. I'll grab the chair.", "Lights down. I'll be in the corner."])) + "</p>", null, 1500);
-    await stickBack();
-    api.lightsDown();
-    return;
-  }
-  api.setSound(!sound.on);
-  if (sound.on) sfx.bloop();
-  return hangMenu(sound.on ? "Sound's on. Scratches, bloops, the works." : "Quiet it is.");
+  await speak("<p>" + esc(pick(["Let's see what's in the crate.", "Dress me. Within reason.", "Wardrobe. Mind the cape."])) + "</p>", null, 1100);
+  await stickBack();
+  wd.open();
 }
+
+/* ---------- Hide and seek ----------
+   He hides behind one of the dustiest, longest-ignored records in the view you're in. Tap records to look:
+   he calls out warmer or colder, and the hiding sleeve gives a little wobble now and then. Find him and he
+   pops out and tells you how long that record's been waiting. Finds count toward wardrobe pieces. */
+let lastHide = null;
+const seekTag = document.createElement("div");
+seekTag.className = "seek-tag"; seekTag.hidden = true; seekTag.setAttribute("aria-live", "polite");
+const seekBar = document.createElement("div");
+seekBar.className = "seek-bar"; seekBar.hidden = true;
+seekBar.innerHTML = '<span>Find Spindle</span><button class="btn small" type="button">Give up</button>';
+document.body.append(seekTag, seekBar);
+let tagT = 0;
+function callOut(text, x, y) {
+  seekTag.textContent = text;
+  seekTag.hidden = false;
+  seekTag.style.left = Math.round(Math.max(70, Math.min(innerWidth - 70, x))) + "px";
+  seekTag.style.top = Math.round(Math.max(60, y - 30)) + "px";
+  seekTag.classList.remove("pop"); void seekTag.offsetWidth; seekTag.classList.add("pop");
+  clearTimeout(tagT); tagT = setTimeout(() => { seekTag.hidden = true; }, 1400);
+}
+function seek(r) {
+  return new Promise((res) => {
+    const mode = api.mode();
+    let looks = 0;
+    const end = (v) => {
+      document.removeEventListener("click", onTap, true);
+      clearInterval(tick);
+      seekBar.hidden = true;
+      document.querySelectorAll(".seek-wobble").forEach((x) => x.classList.remove("seek-wobble"));
+      res(v);
+    };
+    function onTap(e) {
+      if (e.target.closest(".seek-bar")) return;
+      const hit = api.recordAt(e.target);
+      if (!hit) return;
+      if ((mode === "rack" || mode === "stack") && api.shelf.dragging) return;
+      e.preventDefault(); e.stopPropagation();
+      looks++;
+      if (hit.record.id === r.id) { end({ found: true, looks }); return; }
+      if (mode === "rack" || mode === "stack") api.shelf.goTo(hit.index);
+      const d = Math.abs(hit.index - api.seekIndex(r)), n = Math.max(2, api.seekCount());
+      sfx.step(looks);
+      const heat = d <= 1 ? "Hot. Really hot." : d <= Math.max(3, n * 0.08) ? "Warmer." : d <= n * 0.3 ? "Lukewarm." : pick(["Cold.", "Freezing.", "Not even close."]);
+      /* On the Rack, where most of the shelf is off screen, he also says which way. */
+      const way = mode === "rack" && d > 1 ? (api.seekIndex(r) > hit.index ? " Go right." : " Go left.") : "";
+      callOut(heat + way, e.clientX, e.clientY);
+    }
+    document.addEventListener("click", onTap, true);
+    seekBar.hidden = false;
+    seekBar.querySelector("button").onclick = () => end({ found: false, looks });
+    /* Every few seconds the sleeve he's behind gives a wobble. Leave the Collection or switch view and he gives up. */
+    const tick = setInterval(() => {
+      if (!api.inCollection() || api.mode() !== mode || !document.body.contains(seekBar)) { end({ bored: true }); return; }
+      const el = api.elementFor(r);
+      if (!el) return;
+      el.classList.remove("seek-wobble"); void el.offsetWidth; el.classList.add("seek-wobble");
+      sfx.step(1);
+    }, reduced ? 6000 : 4500);
+  });
+}
+async function hideAndSeek() {
+  await api.prepare(false);
+  const r = api.hideSpot(lastHide);
+  if (!r) return hangMenu("Nowhere good to hide. Add a few more records.");
+  lastHide = r.id;
+  mood("happy");
+  await speak("<p>" + esc(pick(["Count to ten. No peeking.", "Eyes shut. I know a dusty one.", "Hide and seek. I'll be somewhere nobody's looked in a while."])) + "</p>", null, 1700);
+  mood(null);
+  await hush();
+  /* Gone, in a puff */
+  sfx.peel();
+  pose("air");
+  buddy.classList.add("poof");
+  await sleep(reduced ? 0 : 380);
+  buddy.hidden = true; buddy.classList.remove("poof");
+  shoo.hidden = true;
+  B.busy = true;
+  const out = await seek(r);
+  B.busy = false;
+  /* Back out from behind the record */
+  const el = api.elementFor(r);
+  if (el) {
+    const rr = el.getBoundingClientRect();
+    if (rr.bottom < 0 || rr.top > innerHeight) { el.scrollIntoView({ block: "center" }); await sleep(250); }
+    const r2 = el.getBoundingClientRect();
+    const p = clampToView(r2.left + r2.width / 2 - bw() / 2, r2.top + r2.height / 2 - bh() / 2);
+    place(p.x, p.y);
+  }
+  buddy.hidden = false;
+  pose("pop"); sfx.bloop();
+  placeShoo();
+  await sleep(reduced ? 0 : 300);
+  pose("idle");
+  if (out.bored) {
+    mood("sad");
+    await speak("<p>" + esc(pick(["You wandered off. I got bored behind " + r.title + ".", "Game over, I suppose. I was behind " + r.title + "."])) + "</p>", null, 2200);
+    mood(null);
+    return stickBack();
+  }
+  const wd = api.wardrobe;
+  let line, count = 0;
+  if (out.found) {
+    count = wd ? wd.found() : 0;
+    mood("happy");
+    line = (out.looks <= 2 ? pick(["That was quick.", "Straight to me. Unsettling."]) : out.looks <= 6 ? pick(["Found me.", "Alright, you got me."]) : "Found me. Took you " + out.looks + " goes.") +
+      (count ? " That's " + (count === 1 ? "your first find." : (count === 2 ? "twice" : count + " times") + " you've found me now.") : "");
+  } else {
+    mood("think");
+    line = pick(["Behind this one the whole time.", "Right here. You walked past me twice."]);
+  }
+  const why = api.waitLine(r);
+  const gift = wd && wd.hasGift();
+  const v = await speak("<p>" + esc(line) + '</p><p class="aside"><b>' + esc(r.title) + "</b>, " + esc(r.artist) + ". " + esc(why) + "</p>" +
+    (gift ? "<p>" + esc("Finding me that often earns you something.") + "</p>" : ""), [
+    gift ? { label: "See what you earned", value: "gift", cls: "hot" } : null,
+    { label: "Put it on", value: "play", cls: "go" },
+    { label: "Hide again", value: "again", cls: "cool" },
+    { label: "Done", value: "done" }
+  ]);
+  mood(null);
+  if (v === "gift") return menu();
+  if (v === "play") return dance(r);
+  if (v === "again") return hideAndSeek();
+  return menu("Anything else?");
+}
+
 /* Dance for me: you name the genre, he does one of its moves (never the same one twice running). */
 const GENRES = [["Rock", "Rock"], ["Latin", "Latin"], ["Jazz", "Jazz"], ["Electronic", "Electronic"], ["Hip hop", "Hip Hop"], ["Funk & soul", "Funk / Soul"], ["Folk", "Folk"], ["Shoegaze", "Shoegaze"]];
 async function danceMenu(line) {

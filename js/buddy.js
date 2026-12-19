@@ -358,8 +358,11 @@ function placeShoo() {
   if (!B.out || buddy.hidden) { shoo.hidden = true; return; }
   shoo.hidden = false;
   /* On the bubble's corner while he's talking, otherwise just above his head */
-  const r = say.hidden ? null : say.getBoundingClientRect();
-  const x = r ? r.right - 22 : B.x + bw() - 8, y = r ? r.top - 18 : B.y - 18;
+  /* Measured from the bubble's own position and size, not its on-screen box: while the bubble pops in
+     it is scaled down, and the on-screen box would drop the ✕ into the middle of the menu. */
+  const talking = !say.hidden;
+  const x = talking ? parseFloat(say.style.left) + say.offsetWidth - 22 : B.x + bw() - 8;
+  const y = talking ? parseFloat(say.style.top) - 18 : B.y - 18;
   shoo.style.left = Math.round(Math.min(innerWidth - 48, x)) + "px"; shoo.style.top = Math.round(Math.max(4, y)) + "px";
 }
 shoo.addEventListener("click", () => {

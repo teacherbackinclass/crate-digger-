@@ -1241,7 +1241,10 @@ function markPlayed(r) {
   db.setMeta("playLog", playLog).catch(() => {});
   const n = notice.onPlay(r, before, records, playLog);
   playNote = n ? { id: r.id, line: n.line, at: Date.now() } : null;
+  if (n) saveNoticed();
 }
+/* What he's said lately, kept so lines stay fresh between visits */
+function saveNoticed() { noticed.__recent = notice.remember(); db.setMeta("noticed", noticed).catch(() => {}); }
 let playLog = [], playNote = null, noticed = {};
 /* The line for the needle drop, if one is waiting for this record (taken once) */
 function takePlayNote(r) {
@@ -1254,7 +1257,8 @@ function listeningLine() {
   const n = notice.fresh(notice.standing(records, playLog), noticed);
   if (!n) return "";
   noticed[n.key] = new Date().toISOString();
-  db.setMeta("noticed", noticed).catch(() => {});
+  noticed.__lastKind = n.key.split(":")[0];
+  saveNoticed();
   return n.line;
 }
 function playedLine(r) {
@@ -1380,6 +1384,7 @@ async function boot() {
     playLog = await db.getMeta("playLog", null);
     if (!Array.isArray(playLog)) { playLog = notice.seedLog(records); db.setMeta("playLog", playLog).catch(() => {}); }
     noticed = (await db.getMeta("noticed", null)) || {};
+    notice.recall(noticed.__recent);
   } catch (e) {
     banner("This browser won't let Crate Digger save data (private browsing?). Records will disappear when you close it.");
   }

@@ -73,22 +73,35 @@ function session(log, byId) {
   return out;
 }
 
+/* ---------- Not saying the same thing twice ----------
+   The last few dozen lines he's said, so a line isn't repeated until most of the others have had a turn.
+   The app loads and saves this list (remember / recall). */
+let recent = [];
+export function recall(list) { recent = Array.isArray(list) ? list.slice(-40) : []; }
+export function remember() { return recent.slice(); }
+function choose(lines) {
+  const fresh = lines.filter((l) => !recent.includes(l));
+  const line = pick(fresh.length ? fresh : lines);
+  recent = recent.filter((l) => l !== line).concat(line).slice(-40);
+  return line;
+}
+
 /* ---------- Lines for a genre run ---------- */
 const RUN = {
-  Jazz: ["{N} jazz record in a row. I'm not complaining. I'm noting it.", "Jazz again. That's {n} in a row. The room's starting to smell like a basement club."],
-  Rock: ["{N} rock record in a row. The neighbours have opinions, I expect.", "Rock again. That's {n} straight. Guitars are winning tonight."],
-  Electronic: ["Electronic again. {n} in a row. The drum machine's doing overtime.", "{N} electronic record in a row. Nobody's touched a real drum in hours."],
-  Classical: ["{N} classical record in a row. Very civilised. Sit up straight.", "Classical again. {n} in a row. I've started saying \u201cmovement\u201d instead of \u201cside\u201d."],
-  "Hip Hop": ["{N} hip hop record in a row. Somebody's in a mood, and it's a good one.", "Hip hop again. {n} in a row. The low end is earning its keep."],
+  Jazz: ["{N} jazz record in a row. Good run.", "Jazz again. That's {n} in a row. The room's starting to feel like a late-night club.", "{N} jazz record tonight. Horns all evening, then."],
+  Rock: ["{N} rock record in a row. Guitars are winning tonight.", "Rock again. That's {n} straight. Volume's earned it."],
+  Electronic: ["{N} electronic record in a row. The drum machine's doing overtime.", "Electronic again. {n} in a row. Nice steady pulse to the evening."],
+  Classical: ["{N} classical record in a row. Very civilised.", "Classical again. {n} in a row. I've started saying \u201cmovement\u201d instead of \u201cside\u201d."],
+  "Hip Hop": ["{N} hip hop record in a row. The low end is earning its keep.", "Hip hop again. {n} in a row. Good beats tonight."],
   "Funk / Soul": ["{N} soul record in a row. Can't fault the taste.", "Soul again. {n} in a row. Nobody in here is sitting still."],
-  Folk: ["{N} folk record in a row. Somebody's feeling reflective.", "Folk again. {n} in a row. I can hear a cardigan."],
-  Blues: ["{N} blues record in a row. Everything all right?", "Blues again. {n} in a row. I'll put the kettle on."],
-  Pop: ["{N} pop record in a row. No shame in a hook.", "Pop again. {n} in a row. Choruses all the way down."],
-  Latin: ["{N} Latin record in a row. The rug's going to need a rest.", "Latin again. {n} in a row. Somebody move the coffee table."],
+  Folk: ["{N} folk record in a row. Quiet, thoughtful sort of evening.", "Folk again. {n} in a row. Somebody light a candle."],
+  Blues: ["{N} blues record in a row. Good blues night.", "Blues again. {n} in a row. I'll put the kettle on."],
+  Pop: ["{N} pop record in a row. Nothing wrong with a good hook.", "Pop again. {n} in a row. Choruses all the way down."],
+  Latin: ["{N} Latin record in a row. The rug's getting a workout.", "Latin again. {n} in a row. Somebody move the coffee table."],
   Reggae: ["{N} reggae record in a row. Unhurried. I approve.", "Reggae again. {n} in a row. Nobody's rushing anywhere."]
 };
-const RUN_ANY = ["{N} {g} record in a row. You've found a lane.", "{G} again. {n} in a row. I'm keeping count, if you're wondering."];
-const RUN_LONG = ["That's {n} {g} records straight. At this point it's a residency.", "{n} {g} records on the bounce. I'd call it a phase if it weren't so committed."];
+const RUN_ANY = ["{N} {g} record in a row. You've found a lane.", "{G} again. {n} in a row. It suits the day."];
+const RUN_LONG = ["That's {n} {g} records straight. Practically a residency.", "{n} {g} records on the bounce. This is a proper deep dive."];
 
 /* ---------- On the needle drop ---------- */
 /* r: the record just put on (already counted). before: { last, plays } from before this play.
@@ -97,34 +110,38 @@ export function onPlay(r, before, records, log, now = Date.now()) {
   const byId = new Map(records.map((x) => [x.id, x]));
   const lastMs = t(before.last), gapDays = lastMs ? (now - lastMs) / DAY : 0;
   const addedDays = r.addedAt ? (now - t(r.addedAt)) / DAY : 0;
+  const when = lastMs ? since(lastMs, now) : "";
 
   /* An old favourite back after a long while */
   if (before.plays >= 3 && gapDays > 90) {
-    return { key: "back", line: pick([
-      "Haven't heard this " + since(lastMs, now) + ". Welcome back, old friend.",
-      "This one, " + since(lastMs, now).replace("since", "not since") + ". Good to have it back where it belongs.",
-      cap(ageWords(gapDays)) + " off the platter and it still knows the way."
+    return { key: "back", line: choose([
+      "Haven't heard this " + when + ". Welcome back, old friend.",
+      "This one, " + when.replace("since", "not since") + ". Good to have it back.",
+      cap(ageWords(gapDays)) + " off the platter and it still sounds like home.",
+      "An old favourite. Been a while. Let's hear it properly."
     ]) };
   }
   /* Something played before, but not for ages: the dust coming off */
   if (before.plays >= 1 && gapDays > 120) {
-    return { key: "dusted", line: pick([
-      "Last on " + ageWords(gapDays) + " ago. The dust has been keeping it company.",
-      "Not played " + since(lastMs, now) + ". It had started to think it was decoration."
+    return { key: "dusted", line: choose([
+      "Last on " + ageWords(gapDays) + " ago. Nice to give it some air.",
+      "Not played " + when + ". It's been waiting patiently.",
+      "Back off the shelf after " + ageWords(gapDays) + ". Good call."
     ]) };
   }
   /* A first spin after a long wait */
   if (!before.plays && addedDays > 90) {
-    return { key: "wait", line: pick([
-      ageWords(addedDays).replace(/^./, (c) => c.toUpperCase()) + " on the shelf before its first spin. Patient record.",
-      "Took " + ageWords(addedDays) + " to get round to this one. Worth the wait, probably."
+    return { key: "wait", line: choose([
+      cap(ageWords(addedDays)) + " on the shelf before its first spin. Patient record.",
+      "Took " + ageWords(addedDays) + " to get round to this one. Let's see if it was worth the wait.",
+      "First spin, finally. It's been on the shelf " + ageWords(addedDays) + "."
     ]) };
   }
 
   /* The same record, again and again */
   const week = log.filter((e) => e.id === r.id && now - t(e.at) < 7 * DAY).length;
-  if (week === 3) return { key: "again", line: pick(["Third time this week. That's not a phase, that's a relationship.", "Three spins in seven days. The grooves are getting to know you."]) };
-  if (week === 5) return { key: "again", line: "Five times this week. I could sing it back to you. I won't." };
+  if (week === 3) return { key: "again", line: choose(["Third time this week. This one's got its hooks in you.", "Three spins in seven days. The grooves are getting to know you.", "Again? Fair enough. Third time this week."]) };
+  if (week === 5) return { key: "again", line: choose(["Five times this week. Proper favourite now.", "Fifth spin this week. I'm starting to know the words."]) };
 
   const run = session(log, byId);
   const n = run.length;
@@ -132,22 +149,22 @@ export function onPlay(r, before, records, log, now = Date.now()) {
   /* Same artist, back to back */
   let a = 0;
   while (a < n && run[a].r.artist && run[a].r.artist === r.artist) a++;
-  if (a === 3) return { key: "artist", line: pick(["Three by " + r.artist + " back to back. A full retrospective, then.", "That's three " + r.artist + " in a row. Going deep."]) };
+  if (a === 3) return { key: "artist", line: choose(["Three by " + r.artist + " back to back. A proper retrospective.", "That's three " + r.artist + " in a row. Going deep.", r.artist + " again. Three in a row. Fine company."]) };
 
   /* A run of one genre: said on the 3rd, 5th and 8th */
   const g = genreOf(r);
   let k = 0;
   if (g) while (k < n && genreOf(run[k].r) === g) k++;
   if (g && (k === 3 || k === 5)) {
-    const line = pick(RUN[g] || RUN_ANY).replace("{N}", ORD[k]).replace("{n}", num(k)).replace("{G}", cap(spoken(g))).replace("{g}", spoken(g));
+    const line = choose(RUN[g] || RUN_ANY).replace("{N}", ORD[k]).replace("{n}", num(k)).replace("{G}", cap(spoken(g))).replace("{g}", spoken(g));
     return { key: "run", line };
   }
-  if (g && k === 8) return { key: "run", line: pick(RUN_LONG).replace("{n}", cap(num(k))).replace("{g}", spoken(g)) };
+  if (g && k === 8) return { key: "run", line: choose(RUN_LONG).replace("{n}", cap(num(k))).replace("{g}", spoken(g)) };
 
   /* Five plays, five genres */
-  if (n >= 5 && a < 2 && k < 2) {
-    const gs = new Set(run.slice(0, 5).map((x) => genreOf(x.r)).filter(Boolean));
-    if (gs.size === 5 && !run.slice(5).length) return { key: "mix", line: pick(["Five records, five genres. Restless, or just well-rounded.", "Five different genres in five records. You're a hard one to read."]) };
+  if (n === 5) {
+    const gs = new Set(run.map((x) => genreOf(x.r)).filter(Boolean));
+    if (gs.size === 5) return { key: "mix", line: choose(["Five records, five genres. Well-rounded evening.", "Five different genres in five records. Nice tour of the shelf."]) };
   }
 
   /* A long day of it */
@@ -156,15 +173,15 @@ export function onPlay(r, before, records, log, now = Date.now()) {
   const h = new Date(now).getHours();
   if (h < 5) {
     const late = log.filter((e) => t(e.at) >= today.getTime() && new Date(t(e.at)).getHours() < 5).length;
-    if (late === 3) return { key: "late", line: pick(["Third one past midnight. Bed's not going anywhere, I suppose.", "Three after midnight. This is how the good habits start."]) };
+    if (late === 3) return { key: "late", line: choose(["Third one past midnight. Best hours for listening, honestly.", "Three after midnight. Keep it low for the neighbours."]) };
   }
-  if (todayN === 5) return { key: "day", line: pick(["Fifth record today. Album-a-thon, then.", "Five today. I'd stretch your legs between sides."]) };
-  if (todayN === 8) return { key: "day", line: "Eight today. I've stopped counting. No I haven't. Eight." };
+  if (todayN === 5) return { key: "day", line: choose(["Fifth record today. Good day for it.", "Five today. Proper listening day."]) };
+  if (todayN === 8) return { key: "day", line: choose(["Eight today. That's a full day at the turntable.", "Record number eight today. Glad of the company."]) };
   return null;
 }
 
 /* ---------- Things true of your listening lately ---------- */
-/* Returns [{ key, line }], strongest first. */
+/* Returns [{ key, lines }]. The app picks one that hasn't been said lately. */
 export function standing(records, log, now = Date.now()) {
   const out = [];
   const byId = new Map(records.map((x) => [x.id, x]));
@@ -176,8 +193,8 @@ export function standing(records, log, now = Date.now()) {
   for (const e of month) counts.set(e.id, (counts.get(e.id) || 0) + 1);
   const top = [...counts].sort((a, b) => b[1] - a[1])[0];
   if (top && top[1] >= 4) {
-    const r = byId.get(top[0]);
-    out.push({ key: "repeat:" + r.id, line: r.title + ", " + num(top[1]) + " times this month. The needle could find its own way by now." });
+    const r = byId.get(top[0]), c = num(top[1]);
+    out.push({ key: "repeat:" + r.id, lines: ([r.title + ", " + c + " times this month. The needle could find its own way by now.", "You've put on " + r.title + " " + c + " times this month. Record of the month, I'd say."]) });
   }
 
   /* One genre most of the month */
@@ -185,12 +202,15 @@ export function standing(records, log, now = Date.now()) {
     const gc = new Map();
     for (const e of month) { const g = genreOf(byId.get(e.id)); if (g) gc.set(g, (gc.get(g) || 0) + 1); }
     const [g, c] = [...gc].sort((a, b) => b[1] - a[1])[0] || [];
-    if (g && c / month.length >= 0.6) out.push({ key: "lane:" + g, line: "Mostly " + spoken(g) + " this month. " + cap(num(c)) + " of your last " + num(month.length) + ". You know what you like." });
+    if (g && c / month.length >= 0.6) out.push({ key: "lane:" + g, lines: (["Mostly " + spoken(g) + " this month. " + cap(num(c)) + " of your last " + num(month.length) + ". You know what you like.", "It's been a " + spoken(g) + " month. " + cap(num(c)) + " of " + num(month.length) + " plays."]) });
   }
 
   /* Your most-played record, gone quiet */
   const fav = records.filter((r) => r.plays >= 5).sort((a, b) => b.plays - a.plays)[0];
-  if (fav && now - played(fav) > 90 * DAY) out.push({ key: "favquiet:" + fav.id, line: "Your most played record, " + fav.title + ", hasn't been on " + since(played(fav), now) + ". Did something happen?" });
+  if (fav && now - played(fav) > 90 * DAY) {
+    const w = since(played(fav), now);
+    out.push({ key: "favquiet:" + fav.id, lines: (["Your most played record, " + fav.title + ", hasn't been on " + w + ". Might be time.", fav.title + " is still your most played, but it hasn't been on " + w + ". Miss it?"]) });
+  }
 
   /* A corner of the shelf gone dusty: every record in a genre idle 4 months, while others get played */
   if (month.length >= 3) {
@@ -200,9 +220,9 @@ export function standing(records, log, now = Date.now()) {
       .sort((a, b) => b[1].length - a[1].length)[0];
     if (dusty) {
       const [g, rs] = dusty, lastMs = Math.max(...rs.map(played));
-      out.push({ key: "dustcorner:" + g, line: lastMs
-        ? "Your " + spoken(g) + " records haven't moved " + since(lastMs, now) + ". They're starting to look like furniture."
-        : "Not one of your " + num(rs.length) + " " + spoken(g) + " records has been played. That corner's gathering dust." });
+      out.push({ key: "dustcorner:" + g, lines: lastMs
+        ? (["Your " + spoken(g) + " records haven't moved " + since(lastMs, now) + ". That corner's getting dusty.", "Nothing " + spoken(g) + " has been on " + since(lastMs, now) + ". Worth a visit sometime."])
+        : ["None of your " + num(rs.length) + " " + spoken(g) + " records has been played yet. That corner's gathering dust."] });
     }
   }
 
@@ -212,23 +232,29 @@ export function standing(records, log, now = Date.now()) {
   const quiet = [...artists].filter(([, rs]) => rs.length >= 3 && rs.every((r) => idleDays(r) > 120) && rs.some((r) => r.plays))
     .sort((a, b) => b[1].length - a[1].length)[0];
   if (quiet) {
-    const [name, rs] = quiet;
-    out.push({ key: "artistquiet:" + name, line: "You own " + num(rs.length) + " " + name + " records and haven't played one " + since(Math.max(...rs.map(played)), now) + ". Just putting it out there." });
+    const [name, rs] = quiet, w = since(Math.max(...rs.map(played)), now);
+    out.push({ key: "artistquiet:" + name, lines: (["You've got " + num(rs.length) + " " + name + " records and none has been on " + w + ".", "No " + name + " " + w + ", and you own " + num(rs.length) + ". Could be a good night for one."]) });
   }
 
   /* Never played, a while on the shelf */
   const never = records.filter((r) => !r.plays && r.title && (now - t(r.addedAt)) / DAY > 30);
-  if (never.length >= 5) out.push({ key: "never", line: cap(num(never.length)) + " records you've never played. I keep a list. Mentally." });
+  if (never.length >= 5) out.push({ key: "never", lines: ([cap(num(never.length)) + " records on the shelf you haven't played yet. Plenty to discover.", "Still " + num(never.length) + " records waiting for their first spin. No rush."]) });
 
   /* How much of the shelf gets used */
   if (records.length >= 12) {
     const used = records.filter((r) => now - played(r) < 90 * DAY).length;
-    if (used && used / records.length < 0.4) out.push({ key: "coverage", line: "You've played " + num(used) + " of your " + num(records.length) + " records in three months. The other " + num(records.length - used) + " have noticed." });
+    if (used && used / records.length < 0.4) out.push({ key: "coverage", lines: (["You've played " + num(used) + " of your " + num(records.length) + " records in the last three months. Lots of shelf left to explore.", num(used).replace(/^./, (c) => c.toUpperCase()) + " of " + num(records.length) + " records have been on lately. The rest are ready when you are."]) });
   }
   return out;
 }
 
-/* The first remark not made in the last fortnight. memory: { key: iso }. */
+/* A remark not made in the last fortnight. memory: { key: iso, __lastKind }. */
 export function fresh(list, memory = {}, now = Date.now()) {
-  return list.find((x) => !memory[x.key] || now - t(memory[x.key]) > 14 * DAY) || null;
+  const ok = list.filter((x) => !memory[x.key] || now - t(memory[x.key]) > 14 * DAY);
+  /* A different kind of remark from last time, where there's a choice, then any of them at random */
+  const kind = (x) => x.key.split(":")[0];
+  const other = ok.filter((x) => kind(x) !== memory.__lastKind);
+  const pickFrom = other.length ? other : ok;
+  const x = pickFrom.length ? pick(pickFrom) : null;
+  return x && { key: x.key, line: choose(x.lines) };
 }

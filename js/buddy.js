@@ -325,12 +325,19 @@ function placeSay() {
 /* Shows a bubble. opts: [{label, value, cls, hint}]. Resolves with the chosen value, or after `hold` ms. */
 function speak(html, opts, hold) {
   check();
+  const asGrid = opts && opts.grid;
   opts = opts && opts.filter(Boolean);
+  if (opts && asGrid) opts.grid = true;
   return new Promise((res) => {
     say.classList.remove("out");
-    say.innerHTML = html + (opts && opts.length
-      ? '<div class="opts' + (opts.length === 2 && !opts[0].hint ? " two" : "") + '">' + opts.map((o, k) =>
-        '<button class="btn ' + (o.cls || "") + '" type="button" data-k="' + k + '">' + esc(o.label) + (o.hint ? "<i>" + esc(o.hint) + "</i>" : "") + "</button>").join("") + "</div>"
+    /* An option marked `back` becomes the little ‹ arrow beside the heading instead of a button in the list. */
+    const bk = opts ? opts.findIndex((o) => o.back) : -1;
+    const shown = opts ? opts.map((o, k) => [o, k]).filter(([o]) => !o.back) : [];
+    const grid = opts && (opts.grid || (shown.length === 2 && !shown[0][0].hint)) ? " two" : "";
+    if (bk >= 0) html = html.replace("<h3>", '<div class="say-head"><button class="say-back" type="button" data-k="' + bk + '" aria-label="Back">' + BACK + '</button><h3>').replace("</h3>", "</h3></div>");
+    say.innerHTML = html + (shown.length
+      ? '<div class="opts' + grid + '">' + shown.map(([o, k]) =>
+        '<button class="btn ' + (o.cls || "") + '" type="button" data-k="' + k + '"><span class="lbl">' + esc(o.label) + "</span>" + (o.hint ? "<i>" + esc(o.hint) + "</i>" : "") + "</button>").join("") + "</div>"
       : "");
     say.hidden = false;
     say.style.animation = "none"; void say.offsetWidth; say.style.animation = "";
@@ -340,7 +347,7 @@ function speak(html, opts, hold) {
     placeShoo();
     if (opts && opts.length) {
       say.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { sfx.pop(); hush().catch(() => {}).then(() => mine(opts[Number(b.dataset.k)].value)); }, { once: true }));
-      const first = say.querySelector("[data-k]"); if (first) first.focus({ preventScroll: true });
+      const first = say.querySelector(".opts [data-k]") || say.querySelector("[data-k]"); if (first) first.focus({ preventScroll: true });
     } else if (hold) setTimeout(() => { if (sayResolve === mine) hush().catch(() => {}).then(() => mine()); }, hold);
   }).then((v) => { check(); return v; });
 }
@@ -433,6 +440,8 @@ async function stickBack() {
 }
 
 /* ---------- The menu ---------- */
+/* The ‹ back arrow on submenus, drawn so it sits dead centre on every phone */
+export const BACK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 async function menu(aside) {
   pose("idle");
   const wd = api.wardrobe;
@@ -452,65 +461,150 @@ async function menu(aside) {
   }
   const sugg = !aside && wd ? wd.menuAside() : "";
   const wsg = wd && wd.suggestion();
+  const n = api.count();
+  /* Four choices up top; each opens a small submenu with a ‹ back arrow. */
   const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || sugg || greeting()) + "</p>", [
-    api.count() ? { label: { rack: "Run the rack", stack: "Spin the stack", covers: "Drop a disc", list: "Help me pick" }[api.mode()], value: "pick", cls: "go", hint: "I'll pick one" } : null,
-    api.count() ? { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "weather + time" : "time of day" } : null,
-    api.count() ? { label: "Say something", value: "say", hint: "about a record" } : null,
-    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
-    api.count() >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "hot", hint: "I'll host 3 records" } : null,
-    wd ? { label: "Wardrobe", value: "wardrobe", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
-    { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches, sleeves, needle" },
-    { label: "Nothing, thanks", value: "none", hint: "back to the wall" }
+    n ? { label: "Pick me a record", value: "pick", cls: "go", hint: "I'll choose" } : null,
+    { label: "Liner notes", value: "notes", cls: "cool", hint: n ? "facts + how-to" : "how this works" },
+    { label: "Hang with Spindle", value: "hang", cls: "hot", hint: "dress me, dance" },
+    { label: "Not now", value: "none", hint: "back to the wall" }
   ]);
-  if (choice === "moment") {
-    /* He decides first, from the weather and the hour, then does the view's routine and lands on it. */
-    aimSkip = new Set(lastPick != null ? [lastPick] : []);
-    aim = api.recommend(aimSkip);
-    if (!aim) return menu();
-  }
-  if (choice === "pick" || choice === "moment") {
-    /* Pickers work in the Collection, in whichever view it's showing. */
-    await api.prepare(!!aim);
-    await sleep(reduced ? 0 : 250);
-    const m = api.mode();
-    if (m === "stack") return spinTheStack();
-    if (m === "covers") return plinko();
-    if (m === "list") return listPick();
-    return runTheRack();
-  }
-  if (choice === "lights") {
-    await speak("<p>" + esc(pick(["Alright. Just you and the records.", "Dimming it. I'll grab the chair.", "Lights down. I'll be in the corner."])) + "</p>", null, 1500);
-    await stickBack();
-    api.lightsDown();
-    return;
-  }
-  if (choice === "host") {
+  if (choice === "pick") return pickMenu();
+  if (choice === "notes") return notesMenu();
+  if (choice === "hang") return hangMenu();
+  await speak("<p>" + esc(pick(["Fair enough. I'll be up here.", "Right you are. Back to the wall.", "Noted. Holler if the crate needs me."])) + "</p>", null, 1500);
+  return stickBack();
+}
+
+/* A submenu bubble: a heading with the ‹ arrow, a line, and its choices. Resolves "back" for the arrow. */
+function submenu(title, line, opts) {
+  const list = [{ back: true, value: "back" }, ...opts];
+  if (opts.grid) list.grid = true;
+  return speak("<h3>" + esc(title) + '</h3><p class="aside">' + esc(line) + "</p>", list);
+}
+
+/* ---------- Pick me a record ---------- */
+const ROUTINE = { rack: "run the rack", stack: "spin the stack", covers: "drop a disc", list: "think it over" };
+async function pickMenu(line) {
+  const n = api.count();
+  const c = await submenu("Pick me a record", line || pick(["How do you want it chosen?", "I've got opinions. Pick a method.", "Leave it to me, more or less."]), [
+    { label: "Your call, Spindle", value: "pick", cls: "go", hint: ROUTINE[api.mode()] || "I'll pick one" },
+    { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "the weather" : "the hour" },
+    n >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "hot", hint: "3-record tour" } : null
+  ]);
+  if (c === "back") return menu();
+  if (c === "host") {
     await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
     await stickBack();
     api.host();
     return;
   }
-  if (choice === "wardrobe") {
+  if (c === "moment") {
+    /* He decides first, from the weather and the hour, then does the view's routine and lands on it. */
+    aimSkip = new Set(lastPick != null ? [lastPick] : []);
+    aim = api.recommend(aimSkip);
+    if (!aim) return pickMenu("Nothing fits right now. Try my call instead.");
+  }
+  /* Pickers work in the Collection, in whichever view it's showing. */
+  await api.prepare(!!aim);
+  await sleep(reduced ? 0 : 250);
+  const m = api.mode();
+  if (m === "stack") return spinTheStack();
+  if (m === "covers") return plinko();
+  if (m === "list") return listPick();
+  return runTheRack();
+}
+
+/* ---------- Liner notes ---------- */
+async function notesMenu(line) {
+  const n = api.count();
+  const c = await submenu("Liner notes", line || pick(["Ask away. I read the back of everything.", "The small print. My favourite part.", "I know a few things."]), [
+    n ? { label: "Tell me something", value: "fact", cls: "go", hint: "about a record" } : null,
+    { label: "How does this work?", value: "help", cls: "cool", hint: "4 quick tips" }
+  ]);
+  if (c === "back") return menu();
+  if (c === "help") { await howTo(); return notesMenu("Anything else from the sleeve?"); }
+  return tellMe();
+}
+async function tellMe() {
+  const r = api.sayRecord();
+  if (!r) return notesMenu();
+  mood("think");
+  await speak('<div class="typing"><span></span><span></span><span></span></div>', null, 800);
+  mood(null);
+  const again = await speak('<p class="aside"><b>' + esc(r.title) + "</b>, " + esc(r.artist) + "</p><p>" + esc(api.fact(r)) + "</p>", [
+    { label: "Another", value: "more", cls: "go" },
+    { label: "That'll do", value: "done" }
+  ]);
+  if (again === "more") return tellMe();
+  return menu("Anything else?");
+}
+const TIPS = [
+  { h: "Scan it in", p: "Point the camera at the barcode on the back. I'll find it on Discogs. Already got it? I'll say so." },
+  { h: "Four ways to look", p: "Rack is spines on a shelf, Stack flips through like a crate, Covers is the fronts in a grid, and List is everything by category." },
+  { h: "Pull one out", p: "Tap a spine or a cover to pull it out. Tap the sleeve to turn it over. Put it on starts the turntable and counts a play." },
+  { h: "Tap me", p: "I'll pick a record, tell you something about one, or hang about. Lights down hides everything but the records." }
+];
+async function howTo() {
+  for (let i = 0; i < TIPS.length;) {
+    const t = TIPS[i];
+    const v = await speak('<p class="ld-step">' + (i + 1) + " of " + TIPS.length + "</p><h3>" + esc(t.h) + "</h3><p>" + esc(t.p) + "</p>", [
+      { label: i ? "Back" : "Skip", value: i ? -1 : "skip" },
+      { label: i < TIPS.length - 1 ? "Next" : "Got it", value: 1, cls: "go" }
+    ]);
+    if (v === "skip") return;
+    i += v;
+  }
+}
+
+/* ---------- Hang with Spindle ---------- */
+async function hangMenu(line) {
+  const wd = api.wardrobe, wsg = wd && wd.suggestion();
+  const c = await submenu("Hang with Spindle", line || pick(["I'm free. Mostly.", "What'll it be?", "I don't have plans."]), [
+    { label: "Dance for me", value: "dance", cls: "go", hint: "pick a genre" },
+    wd ? { label: "Wardrobe", value: "wardrobe", cls: "hot", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
+    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", cls: "cool", hint: "just the records" } : null,
+    { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches + needle" }
+  ]);
+  if (c === "back") return menu();
+  if (c === "dance") return danceMenu();
+  if (c === "wardrobe") {
     await speak("<p>" + esc(pick(["Let's see what's in the crate.", "Dress me. Within reason.", "Wardrobe. Mind the cape."])) + "</p>", null, 1100);
     await stickBack();
     wd.open();
     return;
   }
-  if (choice === "sound") {
-    api.setSound(!sound.on);
-    if (sound.on) sfx.bloop();
-    return menu(sound.on ? "Sound's on. Scratches, bloops, the works." : "Quiet it is.");
+  if (c === "lights") {
+    await speak("<p>" + esc(pick(["Alright. Just you and the records.", "Dimming it. I'll grab the chair.", "Lights down. I'll be in the corner."])) + "</p>", null, 1500);
+    await stickBack();
+    api.lightsDown();
+    return;
   }
-  if (choice === "say") {
-    const r = api.sayRecord();
-    mood("think");
-    await speak('<div class="typing"><span></span><span></span><span></span></div>', null, 900);
-    mood(null);
-    await speak("<p><b>" + esc(r.title) + ".</b> " + esc(lineFor(r)) + "</p>", null, 3600);
-    return menu("Anything else?");
-  }
-  await speak("<p>" + esc(pick(["Fair enough. I'll be up here.", "Right you are. Back to the wall.", "Noted. Holler if the crate needs me."])) + "</p>", null, 1500);
-  return stickBack();
+  api.setSound(!sound.on);
+  if (sound.on) sfx.bloop();
+  return hangMenu(sound.on ? "Sound's on. Scratches, bloops, the works." : "Quiet it is.");
+}
+/* Dance for me: you name the genre, he does one of its moves (never the same one twice running). */
+const GENRES = [["Rock", "Rock"], ["Latin", "Latin"], ["Jazz", "Jazz"], ["Electronic", "Electronic"], ["Hip hop", "Hip Hop"], ["Funk & soul", "Funk / Soul"], ["Folk", "Folk"], ["Shoegaze", "Shoegaze"]];
+async function danceMenu(line) {
+  const opts = GENRES.map(([label, g]) => ({ label, value: g }));
+  opts.grid = true;
+  const g = await submenu("Dance for me", line || pick(["Name a genre. I'll handle the rest.", "Pick the music. I've got moves for most of it.", "What are we dancing to?"]), opts);
+  if (g === "back") return hangMenu();
+  const choices = MOVES_FOR[g] || ["groove"];
+  let move = choices.length > 1 ? pick(choices.filter((x) => x !== lastMove)) : choices[0];
+  if (Math.random() < 0.12 && lastMove !== "turntable") move = "turntable";
+  lastMove = move;
+  sfx.scratch();
+  await sleep(300);
+  mood(move === "shoegaze" ? "look-down" : "happy");
+  pose("dance-" + move);
+  startBeat(MOVES[move].beat);
+  await speak("<p>" + esc(MOVES[move].say) + "</p>", null, 6000);
+  stopBeat();
+  sfx.bloopDown();
+  pose("idle"); mood(null);
+  return danceMenu(pick(["Another? I'm warmed up now.", "Again? Different genre, maybe.", "That's one. I've got more."]));
 }
 
 /* ---------- Run the rack ---------- */

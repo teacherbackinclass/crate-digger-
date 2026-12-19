@@ -2,11 +2,13 @@
    The header, tabs, filters and buttons fade away and the Collection fills the screen in whichever
    view you were in. Swipe in from either edge (or anywhere, outside the Rack) to change view, pinch in
    to see the whole wall, and tap a record on the wall to dive back to it. Spindle sits in the corner in
-   his armchair like a light switch: tap him for help, views, the wall, or Lights up.
+   his armchair like a light switch: tap him for the same four choices as in the app (pick, liner notes,
+   hang out, not now), plus the views and Lights up.
    He stays still at rest. Only a First Spin (a record's first ever play) and the Flip Side (turning a
    sleeve over) get him moving. Everything about the app goes through `api`, handed over by app.js. */
 
 import { lighting } from "./lighting.js";
+import { BACK } from "./buddy.js";
 
 const MODES = ["rack", "stack", "covers", "list"];
 const NAMES = { rack: "Rack", stack: "Stack", covers: "Covers", list: "List" };
@@ -326,24 +328,49 @@ function closeCard() {
   if (st.intro >= 0) { st.intro = -1; api.setMeta("ldIntroSeen", true); }
   chair.focus({ preventScroll: true });
 }
+/* Same four choices as in the app, plus Lights up. The views row stays on top: it's how you get around. */
 function menu() {
   const m = api.mode();
   openCard(
     '<h3>Lights down</h3><p class="aside">' + esc(pick(ASIDES)) + "</p>" +
     '<div class="ld-views" role="group" aria-label="View">' + MODES.map((x) => '<button type="button" data-mode="' + x + '" aria-pressed="' + (x === m) + '">' + NAMES[x] + "</button>").join("") + "</div>" +
     '<div class="opts">' +
-    (st.wall ? '<button class="btn cool" type="button" data-act="unwall">Back to the ' + NAMES[m] + "<i>off the wall</i></button>"
-      : '<button class="btn cool" type="button" data-act="wall">The whole wall<i>every record</i></button>') +
-    '<button class="btn hot" type="button" data-act="host">Curator\'s Route<i>3 records</i></button>' +
-    '<button class="btn" type="button" data-act="light" aria-pressed="' + lighting.on + '">Room light<i>' + esc(lighting.on ? lighting.describe().toLowerCase() : "off · tap to follow the weather") + "</i></button>" +
-    '<button class="btn" type="button" data-act="help">How this works<i>3 steps</i></button>' +
+    '<button class="btn go" type="button" data-sub="pick">Pick me a record<i>' + (st.wall ? "or leave the wall" : "or see them all") + "</i></button>" +
+    '<button class="btn cool" type="button" data-sub="notes">Liner notes<i>facts + how-to</i></button>' +
+    '<button class="btn hot" type="button" data-sub="hang">Hang with Spindle<i>light + sound</i></button>' +
+    '<button class="btn" type="button" data-act="skip">Not now<i>stay in the chair</i></button>' +
     '<button class="btn go" type="button" data-act="up">Lights up<i>back to the app</i></button>' +
     "</div>");
+}
+/* A submenu card with the ‹ back arrow */
+function sub(title, line, buttons) {
+  openCard('<div class="say-head"><button class="ld-back" type="button" data-act="menu" aria-label="Back">' + BACK + '</button><h3>' + esc(title) + "</h3></div>" +
+    '<p class="aside">' + esc(line) + '</p><div class="opts">' + buttons + "</div>");
+}
+function subMenu(which, line) {
+  const m = api.mode();
+  if (which === "pick") sub("Pick me a record", line || "I'll pick, or you can see the lot.",
+    '<button class="btn hot" type="button" data-act="host">Curator\'s Route<i>3-record tour</i></button>' +
+    (st.wall ? '<button class="btn cool" type="button" data-act="unwall">Back to the ' + NAMES[m] + "<i>off the wall</i></button>"
+      : '<button class="btn cool" type="button" data-act="wall">The whole wall<i>every record</i></button>'));
+  else if (which === "notes") sub("Liner notes", line || "Quietly, though.",
+    '<button class="btn go" type="button" data-act="fact">Tell me something<i>about this one</i></button>' +
+    '<button class="btn cool" type="button" data-act="help">How does this work?<i>3 steps</i></button>');
+  else sub("Hang with Spindle", line || "From the chair. I'm not getting up.",
+    '<button class="btn" type="button" data-act="light" aria-pressed="' + lighting.on + '">Room light<i>' + esc(lighting.on ? lighting.describe().toLowerCase() : "off · tap to follow the weather") + "</i></button>" +
+    '<button class="btn" type="button" data-act="sound" aria-pressed="' + !!api.soundOn() + '">' + (api.soundOn() ? "Sounds off" : "Sounds on") + "<i>scratches + needle</i></button>");
+}
+function fact() {
+  const r = api.record();
+  if (!r) { subMenu("notes"); return; }
+  openCard('<div class="say-head"><button class="ld-back" type="button" data-act="notes" aria-label="Back">' + BACK + '</button><h3>Tell me something</h3></div>' +
+    '<p class="aside"><b>' + esc(r.title) + "</b>, " + esc(r.artist) + "</p><p>" + esc(api.fact(r)) + "</p>" +
+    '<div class="opts two"><button class="btn go" type="button" data-act="fact">Another</button><button class="btn" type="button" data-act="skip">That\'ll do</button></div>');
 }
 const STEPS = [
   { h: "Swipe to change view", p: "Swipe in from either edge to go Rack, Stack, Covers, List. Outside the Rack, a sideways swipe anywhere works too." },
   { h: "Pinch to zoom", p: "Pinch out to get closer to the records, pinch in to see more of them at once. Works in every view, and on the whole wall (tap me for that)." },
-  { h: "I'm the light switch", p: "Tap me for the whole wall, help, a view, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
+  { h: "I'm the light switch", p: "Tap me to switch views, get a pick or the whole wall, hear something about a record, or Lights up to leave. Otherwise I'll sit here and keep quiet." }
 ];
 function intro(i) {
   st.intro = i;
@@ -359,11 +386,16 @@ card.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.mode) { closeCard(); closeWall(); setMode(b.dataset.mode); return; }
   if (b.dataset.intro) { intro(Number(b.dataset.intro)); return; }
+  if (b.dataset.sub) { subMenu(b.dataset.sub); return; }
   const a = b.dataset.act;
-  if (a === "wall") { closeCard(); openWall(); }
+  if (a === "menu") menu();
+  else if (a === "notes") subMenu("notes");
+  else if (a === "fact") fact();
+  else if (a === "sound") { api.setSound(!api.soundOn()); subMenu("hang", api.soundOn() ? "Sound's on. Quietly." : "Quiet it is."); }
+  else if (a === "wall") { closeCard(); openWall(); }
   else if (a === "unwall") { closeCard(); closeWall(true); }
   else if (a === "help") intro(0);
-  else if (a === "light") { lighting.toggle(); menu(); }
+  else if (a === "light") { lighting.toggle(); subMenu("hang"); }
   else if (a === "host") { closeCard(); closeWall(); api.host(); }
   else if (a === "up") { closeCard(); leave(); }
   else if (a === "skip" || a === "done") closeCard();

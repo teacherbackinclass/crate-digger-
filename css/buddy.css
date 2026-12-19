@@ -201,6 +201,21 @@
 @keyframes optin { from { transform: translateX(-14px); opacity: 0; } }
 .say .two { grid-template-columns: 1fr 1fr; }
 .say .two .btn { justify-content: center; }
+/* Submenus: a little ‹ arrow beside the heading takes you back up */
+.say-head { display: flex; align-items: center; gap: 10px; }
+.say-back, .ld-back {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0 0 3px;
+  background: var(--mustard); color: var(--ink); border: 3px solid var(--line); border-radius: 50%;
+  box-shadow: 2px 2px 0 var(--line); cursor: pointer;
+}
+.say-back svg, .ld-back svg { display: block; margin: 3px 2px 0 0; }
+.say .opts .btn { text-align: left; gap: 10px; }
+.say .opts .btn .lbl, .ld-menu .opts .btn { white-space: nowrap; }
+.ld-menu .opts .btn i { white-space: normal; }
+.say .opts .btn i { text-align: right; line-height: 1.15; }
+.say-back:active, .ld-back:active { transform: translate(2px, 2px); box-shadow: none; }
+.say .two .btn { min-height: 44px; padding: 6px 10px; }
+.say .ld-step, .ld-menu .ld-step { font-family: var(--font-mono); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a3c; margin: 0; }
 /* The typing dots while he thinks */
 .say .typing { display: inline-flex; gap: 5px; padding: 4px 0; }
 .say .typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); animation: dotty 1s infinite; }

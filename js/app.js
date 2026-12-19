@@ -13,8 +13,9 @@ import { initWardrobe, wardrobe } from "./wardrobe.js";
 import { initLighting, lighting } from "./lighting.js";
 import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustClock } from "./dust.js";
 import { initNowPlaying, nowPlaying } from "./nowplaying.js";
+import { factFor } from "./facts.js";
 
-const VERSION = "2.15.0";
+const VERSION = "2.16.0";
 
 /* =================== State =================== */
 let records = [];
@@ -1446,6 +1447,8 @@ initBuddy({
   lightsDown() { if (ui.view !== "collection") showView("collection"); lightsDown.enter(); },
   host() { if (ui.view !== "collection") showView("collection"); host.start(); },
   setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); },
+  /* "Tell me something": one fact about a record, from what the app already knows */
+  fact: (r) => factFor(r, records),
   wardrobe
 });
 
@@ -1482,6 +1485,15 @@ initLightsDown({
   getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
   setMeta: (k, v) => db.setMeta(k, v).catch(() => {}),
   host: () => host.start(),
+  /* For "Tell me something" in his chair: the record in front of you, or any record */
+  record() {
+    const id = this.currentId();
+    const r = (id && byId(id)) || pick(viewList().length ? viewList() : records);
+    return r || null;
+  },
+  fact: (r) => factFor(r, records),
+  soundOn: () => settings.buddySound,
+  setSound(on) { saveSetting("buddySound", on); $("opt-buddy-sound").checked = on; setBuddySound(on); },
   onEnter: () => wardrobe.lightsDown(),
   announce
 });

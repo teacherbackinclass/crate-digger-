@@ -17,6 +17,21 @@ document.body.insertAdjacentHTML("beforeend",
 const room = document.getElementById("lt-light");
 const wet = room.querySelector(".lt-wet"), flash = room.querySelector(".lt-flash");
 
+/* The window's full light falls on the wall behind the records, never across their covers: a copy of the window
+   sits just above each room's own background (the Rack/Stack stage, the page behind Covers and List, the whole wall)
+   and under the sleeves. The overlay on top keeps only a faint glare, so the art keeps its color. */
+const BACK = '<div class="lt-win"><div class="lt-pane"></div><div class="lt-wet"></div></div>';
+const backs = [];
+function placeBacks() {
+  const homes = [[document.getElementById("shelf"), "lt-back lt-back-in"], [document.getElementById("ld-wall"), "lt-back lt-back-fixed"], [document.body, "lt-back lt-back-fixed lt-back-page"]];
+  for (const [home, cls] of homes) {
+    if (!home || home.querySelector(":scope > .lt-back")) continue;
+    const d = document.createElement("div");
+    d.className = cls; d.setAttribute("aria-hidden", "true"); d.innerHTML = BACK;
+    home.prepend(d); backs.push(d.querySelector(".lt-wet"));
+  }
+}
+
 const st = { on: true, force: null, time: "", sky: "", timer: 0, bolt: 0, lastWeather: 0 };
 
 /* ---------- What time of day it is, for the light ---------- */
@@ -92,11 +107,13 @@ function flakes(n) {
 function apply() {
   const s = current();
   const b = document.body;
+  placeBacks();
   b.classList.toggle("lt-on", st.on);
   if (s.time === st.time && s.sky === st.sky) return;
   st.time = s.time; st.sky = s.sky;
   b.dataset.ltTime = s.time; b.dataset.ltSky = s.sky; b.dataset.ltLamp = lampOn(s) ? "on" : "off";
   wet.innerHTML = s.sky === "rain" ? drops(26) : s.sky === "storm" ? drops(38) : s.sky === "snow" ? flakes(30) : "";
+  for (const w of backs) w.innerHTML = wet.innerHTML;
   clearTimeout(st.bolt);
   if (s.sky === "storm" && !reduced) thunder();
 }

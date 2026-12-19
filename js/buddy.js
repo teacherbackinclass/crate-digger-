@@ -358,7 +358,9 @@ function placeShoo() {
   if (!B.out || buddy.hidden) { shoo.hidden = true; return; }
   shoo.hidden = false;
   /* On the bubble's corner while he's talking, otherwise just above his head */
-  const r = say.hidden ? null : say.getBoundingClientRect();
+  /* Read the bubble's laid-out box, not its on-screen one: while it pops in (or out) it's scaled down, and
+     measuring it mid-animation used to drop the ✕ into the middle of the menu. */
+  const r = say.hidden ? null : { right: say.offsetLeft + say.offsetWidth, top: say.offsetTop };
   const x = r ? r.right - 22 : B.x + bw() - 8, y = r ? r.top - 18 : B.y - 18;
   shoo.style.left = Math.round(Math.min(innerWidth - 48, x)) + "px"; shoo.style.top = Math.round(Math.max(4, y)) + "px";
 }

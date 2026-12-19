@@ -19,10 +19,11 @@ export async function findTown(name) {
   };
 }
 
-/* What it's doing outside right now: { kind, temp, unit }.
+/* What it's doing outside right now: { kind, temp, unit, sunrise, sunset }.
+   sunrise and sunset are minutes after local midnight in that town (for the room lighting), or null.
    kind is one of storm, snow, rain, fog, cloudy, partly, clear. */
 export async function weatherNow(lat, lon, unit = "C") {
-  const res = await fetch(FORECAST + "?latitude=" + lat + "&longitude=" + lon + "&current=weather_code,temperature_2m" +
+  const res = await fetch(FORECAST + "?latitude=" + lat + "&longitude=" + lon + "&current=weather_code,temperature_2m&daily=sunrise,sunset&forecast_days=1&timezone=auto" +
     (unit === "F" ? "&temperature_unit=fahrenheit" : ""));
   if (!res.ok) return null;
   const j = await res.json();
@@ -36,5 +37,7 @@ export async function weatherNow(lat, lon, unit = "C") {
   else if (c === 45 || c === 48) kind = "fog";
   else if (c === 3) kind = "cloudy";
   else if (c === 1 || c === 2) kind = "partly";
-  return { kind, temp: Math.round(cur.temperature_2m), unit };
+  const mins = (t) => { const m = /T(\d\d):(\d\d)/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const d = j.daily || {};
+  return { kind, temp: Math.round(cur.temperature_2m), unit, sunrise: mins(d.sunrise && d.sunrise[0]), sunset: mins(d.sunset && d.sunset[0]) };
 }

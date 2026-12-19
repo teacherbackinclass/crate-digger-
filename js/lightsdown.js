@@ -6,6 +6,8 @@
    He stays still at rest. Only a First Spin (a record's first ever play) and the Flip Side (turning a
    sleeve over) get him moving. Everything about the app goes through `api`, handed over by app.js. */
 
+import { lighting } from "./lighting.js";
+
 const MODES = ["rack", "stack", "covers", "list"];
 const NAMES = { rack: "Rack", stack: "Stack", covers: "Covers", list: "List" };
 const EDGE = 28; /* px from the screen edge where a view swipe can start in the Rack */
@@ -78,6 +80,11 @@ async function enter(quiet) {
   });
   api.announce("Lights down. Just the records. Spindle is in the bottom corner if you need him.");
   if (!quiet && !(await api.getMeta("ldIntroSeen", false))) setTimeout(() => { if (st.on) intro(0); }, reduced ? 0 : 650);
+  /* Otherwise, the first time the lights go down this visit, a word about the light in the room */
+  else if (!st.saidLight) setTimeout(() => {
+    const line = lighting.remark();
+    if (st.on && !st.menu && line) { st.saidLight = true; say(line, 3200); }
+  }, reduced ? 300 : 1400);
 }
 async function leave() {
   if (!st.on) return;
@@ -327,6 +334,7 @@ function menu() {
     (st.wall ? '<button class="btn cool" type="button" data-act="unwall">Back to the ' + NAMES[m] + "<i>off the wall</i></button>"
       : '<button class="btn cool" type="button" data-act="wall">The whole wall<i>every record</i></button>') +
     '<button class="btn hot" type="button" data-act="host">Curator\'s Route<i>3 records</i></button>' +
+    '<button class="btn" type="button" data-act="light" aria-pressed="' + lighting.on + '">Room light<i>' + esc(lighting.on ? lighting.describe().toLowerCase() : "off · tap to follow the weather") + "</i></button>" +
     '<button class="btn" type="button" data-act="help">How this works<i>3 steps</i></button>' +
     '<button class="btn go" type="button" data-act="up">Lights up<i>back to the app</i></button>' +
     "</div>");
@@ -354,6 +362,7 @@ card.addEventListener("click", (e) => {
   if (a === "wall") { closeCard(); openWall(); }
   else if (a === "unwall") { closeCard(); closeWall(true); }
   else if (a === "help") intro(0);
+  else if (a === "light") { lighting.toggle(); menu(); }
   else if (a === "host") { closeCard(); closeWall(); api.host(); }
   else if (a === "up") { closeCard(); leave(); }
   else if (a === "skip" || a === "done") closeCard();

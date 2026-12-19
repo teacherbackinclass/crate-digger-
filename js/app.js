@@ -1413,6 +1413,7 @@ async function boot() {
 initBuddy({
   stage: shelfStage, shelf,
   mode: () => settings.mode,
+  inCollection: () => ui.view === "collection",
   count: () => records.length,
   shelfRecord: (i) => shelfList[i],
   recordById: byId,

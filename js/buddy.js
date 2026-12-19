@@ -462,14 +462,16 @@ async function menu(aside) {
   const sugg = !aside && wd ? wd.menuAside() : "";
   const wsg = wd && wd.suggestion();
   const n = api.count();
-  /* Four choices up top; each opens a small submenu with a ‹ back arrow. */
+  /* Four choices up top. In the Collection the first is the view's own picker, straight away; elsewhere it's
+     "Pick me a record", which heads to the Collection first. The rest open small submenus with a ‹ back arrow. */
+  const here = api.inCollection && api.inCollection();
   const choice = await speak('<h3>What do you want?</h3><p class="aside">' + esc(aside || sugg || greeting()) + "</p>", [
-    n ? { label: "Pick me a record", value: "pick", cls: "go", hint: "I'll choose" } : null,
+    n ? { label: here ? ROUTINE[api.mode()] || "Pick me a record" : "Pick me a record", value: "pick", cls: "go", hint: api.weather() ? "time + weather" : "for right now" } : null,
     { label: "Liner notes", value: "notes", cls: "cool", hint: n ? "facts + how-to" : "how this works" },
     { label: "Hang with Spindle", value: "hang", cls: "hot", hint: "dress me, dance" },
     { label: "Not now", value: "none", hint: "back to the wall" }
   ]);
-  if (choice === "pick") return pickMenu();
+  if (choice === "pick") return pickForNow();
   if (choice === "notes") return notesMenu();
   if (choice === "hang") return hangMenu();
   await speak("<p>" + esc(pick(["Fair enough. I'll be up here.", "Right you are. Back to the wall.", "Noted. Holler if the crate needs me."])) + "</p>", null, 1500);
@@ -484,28 +486,13 @@ function submenu(title, line, opts) {
 }
 
 /* ---------- Pick me a record ---------- */
-const ROUTINE = { rack: "run the rack", stack: "spin the stack", covers: "drop a disc", list: "think it over" };
-async function pickMenu(line) {
-  const n = api.count();
-  const c = await submenu("Pick me a record", line || pick(["How do you want it chosen?", "I've got opinions. Pick a method.", "Leave it to me, more or less."]), [
-    { label: "Your call, Spindle", value: "pick", cls: "go", hint: ROUTINE[api.mode()] || "I'll pick one" },
-    { label: "Something for right now", value: "moment", cls: "cool", hint: api.weather() ? "the weather" : "the hour" },
-    n >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "hot", hint: "3-record tour" } : null
-  ]);
-  if (c === "back") return menu();
-  if (c === "host") {
-    await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
-    await stickBack();
-    api.host();
-    return;
-  }
-  if (c === "moment") {
-    /* He decides first, from the weather and the hour, then does the view's routine and lands on it. */
-    aimSkip = new Set(lastPick != null ? [lastPick] : []);
-    aim = api.recommend(aimSkip);
-    if (!aim) return pickMenu("Nothing fits right now. Try my call instead.");
-  }
-  /* Pickers work in the Collection, in whichever view it's showing. */
+/* One picker: he does the view's routine and lands on a record that suits the hour (and the weather, with a
+   town set), then says why. Turn it down and he goes again for the next best fit. */
+const ROUTINE = { rack: "Run the rack", stack: "Spin the stack", covers: "Plinko the covers", list: "Pick from the list" };
+async function pickForNow() {
+  aimSkip = new Set(lastPick != null ? [lastPick] : []);
+  aim = api.recommend(aimSkip);
+  /* Nothing suits the moment? He falls back to a fair random pick. */
   await api.prepare(!!aim);
   await sleep(reduced ? 0 : 250);
   const m = api.mode();
@@ -543,7 +530,7 @@ const TIPS = [
   { h: "Scan it in", p: "Point the camera at the barcode on the back. I'll find it on Discogs. Already got it? I'll say so." },
   { h: "Four ways to look", p: "Rack is spines on a shelf, Stack flips through like a crate, Covers is the fronts in a grid, and List is everything by category." },
   { h: "Pull one out", p: "Tap a spine or a cover to pull it out. Tap the sleeve to turn it over. Put it on starts the turntable and counts a play." },
-  { h: "Tap me", p: "I'll pick a record, tell you something about one, or hang about. Lights down hides everything but the records." }
+  { h: "Tap me", p: "My first button picks you a record for right now, in whichever view you're in. I'll also tell you something about one, dance, or host a Curator's Route." }
 ];
 async function howTo() {
   for (let i = 0; i < TIPS.length;) {
@@ -563,11 +550,18 @@ async function hangMenu(line) {
   const c = await submenu("Hang with Spindle", line || pick(["I'm free. Mostly.", "What'll it be?", "I don't have plans."]), [
     { label: "Dance for me", value: "dance", cls: "go", hint: "pick a genre" },
     wd ? { label: "Wardrobe", value: "wardrobe", cls: "hot", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
-    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", cls: "cool", hint: "just the records" } : null,
+    api.count() >= 3 && api.host ? { label: "Curator's Route", value: "host", cls: "cool", hint: "I host 3 records" } : null,
+    api.count() && api.lightsDown ? { label: "Lights down", value: "lights", hint: "just the records" } : null,
     { label: sound.on ? "Sounds off" : "Sounds on", value: "sound", hint: "scratches + needle" }
   ]);
   if (c === "back") return menu();
   if (c === "dance") return danceMenu();
+  if (c === "host") {
+    await speak("<p>" + esc(pick(["Right. Lights down, I'll walk you through three.", "Give me the rack. I've got a route in mind.", "Three records, in an order. Follow me."])) + "</p>", null, 1600);
+    await stickBack();
+    api.host();
+    return;
+  }
   if (c === "wardrobe") {
     await speak("<p>" + esc(pick(["Let's see what's in the crate.", "Dress me. Within reason.", "Wardrobe. Mind the cape."])) + "</p>", null, 1100);
     await stickBack();

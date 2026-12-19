@@ -10,7 +10,7 @@
 import { sharedAudio, isSoundOn } from "./buddy.js";
 
 /* ---------- Haptics ---------- */
-let sw = null, lastTick = 0;
+let sw = null, lastTick = 0, lastWipe = 0;
 function iosTick() {
   if (!sw) {
     sw = document.createElement("label");
@@ -141,6 +141,23 @@ export const feel = {
     const A = sharedAudio();
     if (A) { const t = A.ctx.currentTime; noise(A, t, 0.07, "bandpass", 1400, 3200, 0.1, 0.003, 1.4); }
     stopBed();
+  },
+  /* A thumb wiping dust off a sleeve: a dry little brush of paper, throttled so a rub is a soft hiss. */
+  wipe() {
+    const now = performance.now();
+    if (now - lastWipe < 90) return;
+    lastWipe = now;
+    const A = sharedAudio(); if (!A) return;
+    const t = A.ctx.currentTime;
+    noise(A, t, 0.11, "bandpass", 2600 + Math.random() * 1400, 1800, 0.05, 0.02, 0.9);
+  },
+  /* The last of the dust blown off: a breath of air and a small tick. */
+  clean() {
+    buzz(12);
+    const A = sharedAudio(); if (!A) return;
+    const t = A.ctx.currentTime;
+    noise(A, t, 0.32, "lowpass", 1800, 500, 0.09, 0.03, 0.6);
+    noise(A, t + 0.02, 0.22, "highpass", 4200, 7000, 0.035, 0.04, 0.5);
   },
   stop: stopBed
 };

@@ -1,0 +1,95 @@
+/* Sparks: the now-playing sleeve and dust. Same palette, outlines and sticker shadows as the rest of the app. */
+
+/* ---------- Dust ---------- */
+/* Drawn over a sleeve's art: a pale film, heavier along the top edge where it settles, and grain on top. */
+.dust { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; transition: opacity .8s ease; }
+.dust::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(to bottom, #E9DFCB 0%, #D8CCB6 35%, #CBBFA9 100%); opacity: calc(var(--dust, .5) * .46); }
+.dust::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background-image: var(--dust-img, none); background-size: 90px 90px; opacity: calc(.3 + var(--dust, .5) * .7); }
+.dust.gone { opacity: 0; }
+.rk-spine .dust::after, .rows .dust::after { background-size: 60px 60px; }
+.rk-spine .dust::after { opacity: calc(.2 + var(--dust, .5) * .55); }
+/* the wipeable layer, when a record is pulled out or opened */
+.art.wiping > .dust { display: none; }
+.dust-wipe { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; transition: opacity .8s ease; }
+.dust-wipe:active { cursor: grabbing; }
+.dust-wipe.gone { opacity: 0; pointer-events: none; }
+.dust-puff { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.dust-puff i { position: absolute; left: var(--x); top: var(--y); width: 5px; height: 5px; border-radius: 50%; background: #EFE6D4; opacity: 0;
+  animation: dustpuff .9s ease-out var(--d) forwards; }
+@keyframes dustpuff { 0% { opacity: .9; transform: translate(0,0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(2.6); } }
+.dust-hint { margin: 0; max-width: 300px; text-align: center; font-size: .86rem; font-weight: 600; color: var(--muted); line-height: 1.3; }
+.dust-hint::before { content: "✦ "; color: var(--mustard); }
+.dust-hint.clean { color: var(--teal); }
+.shelf-stage.light .shelf-focus .dust-hint { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .dust-puff { display: none; } .dust, .dust-wipe { transition: none; } }
+
+/* ---------- The empty slot on the Rack while its sleeve is out ---------- */
+.rk.np-out .rk-front, .rk.np-out .rk-back, .rk.np-out .rk-spine, .rk.np-out .rk-edge { opacity: .14; }
+
+/* ---------- The now-playing sleeve ---------- */
+.np { --npw: 84px; z-index: 1900; display: block; color: var(--cream); }
+.np[hidden] { display: none !important; }
+.np-stand { all: unset; cursor: pointer; position: relative; display: block; width: var(--npw); height: calc(var(--npw) * 1.42); -webkit-tap-highlight-color: transparent; }
+.np-stand:focus-visible { outline: 3px solid var(--mustard); outline-offset: 4px; border-radius: 8px; }
+/* the record, half out of the top of the sleeve, turning */
+.np-disc { position: absolute; left: 8%; top: 0; width: 84%; aspect-ratio: 1; }
+.np-spin { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--line);
+  background: repeating-radial-gradient(circle, var(--vc, #120818) 0 2px, color-mix(in srgb, var(--vc, #120818) 80%, #fff) 2.5px 3px, var(--vc, #120818) 3.5px 5px); }
+.np-spin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, transparent 0 20%, rgba(255,241,214,.18) 25%, transparent 32% 70%, rgba(255,241,214,.12) 75%, transparent 82%); }
+.np-lbl { position: absolute; left: 33%; top: 33%; width: 34%; height: 34%; border-radius: 50%; border: 2px solid var(--line);
+  background: var(--hue, var(--tangerine)) center / cover no-repeat; }
+.np-lbl::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14%; height: 14%; margin: -7% 0 0 -7%; border-radius: 50%; background: var(--line); }
+.np.spinning .np-spin { animation: npspin var(--rev, 1.8s) linear infinite; }
+@keyframes npspin { to { transform: rotate(360deg); } }
+/* the sleeve, leaning back a touch on its stand */
+.np-sleeve { position: absolute; left: 0; bottom: 6%; width: 100%; aspect-ratio: 1; border-radius: 4px; border: 3px solid var(--line);
+  background: var(--hue, var(--tangerine)) center / cover no-repeat; box-shadow: 4px 4px 0 var(--line); transform: rotate(-3deg); transform-origin: 50% 100%; }
+.np-lip { position: absolute; left: -10%; right: -10%; bottom: 0; height: 13%; border-radius: 3px; border: 3px solid var(--line);
+  background: linear-gradient(to bottom, #b0683a, #7a4122); box-shadow: 0 4px 0 var(--line); }
+.np-tag { position: absolute; left: -12%; top: 54%; transform: rotate(-8deg); padding: 2px 7px; border-radius: 6px; border: 2px solid var(--line);
+  background: var(--mustard); color: var(--ink); font: 700 .58rem/1.2 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; box-shadow: 2px 2px 0 var(--line); }
+.np.ended .np-tag { background: var(--magenta); color: var(--cream); }
+.np.nudge .np-stand { animation: npnudge .9s ease-in-out 2; }
+@keyframes npnudge { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-5deg); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
+.np-meta { display: grid; gap: 1px; min-width: 0; pointer-events: none; }
+.np-meta b { font-family: var(--font-display); font-weight: 400; font-size: .95rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-meta > span { font-size: .74rem; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-bar { display: block; height: 4px; margin-top: 4px; border-radius: 3px; background: rgba(255,241,214,.18); overflow: hidden; }
+.np-bar i { display: block; height: 100%; width: 0; background: var(--mustard); transition: width 1s linear; }
+.np-x { all: unset; cursor: pointer; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--cream); color: var(--ink); border: 2px solid var(--line); font-size: .72rem; font-weight: 800; box-shadow: 0 2px 0 var(--line); }
+.np-x:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+
+/* On the Rack: standing on the end of the ledge, caption underneath */
+/* Phone: on the left end, clear of the arrow, Spindle and the Lights button. Wide screens: the right end,
+   since the frosted panel has the left. Lights Down (no arrows, Spindle's chair on the right): far left. */
+.np.on-shelf { position: absolute; left: 62px; top: calc(50% + var(--size) / 2 + 2px); transform: translateY(-100%);
+  --npw: clamp(56px, calc(var(--size) * .4), 120px); }
+.np.on-shelf .np-meta { position: absolute; left: -8px; top: calc(100% + 24px); width: max(160px, calc(var(--npw) * 1.6)); text-align: left; }
+.np.on-shelf .np-x { position: absolute; right: -14px; top: calc(var(--npw) * .28); }
+@media (min-width: 760px) {
+  .np.on-shelf { left: auto; right: 72px; }
+  .np.on-shelf .np-meta { left: auto; right: -8px; text-align: right; }
+}
+.np.on-shelf.ld { right: auto; left: max(26px, env(safe-area-inset-left, 0px)); }
+.np.on-shelf.ld .np-meta { right: auto; left: -8px; text-align: left; }
+.shelf-stage.light .np.on-shelf .np-meta { color: var(--ink); }
+.shelf-stage.light .np.on-shelf .np-meta > span { color: #5a3d52; }
+.shelf-stage.light .np.on-shelf .np-bar { background: rgba(30,14,38,.15); }
+.shelf-stage.focused .np, .shelf-stage[data-layout="stack"] .np { display: none; }
+
+/* Anywhere else: a little card in the bottom corner */
+.np.floating { position: fixed; z-index: 4250; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  display: flex; align-items: flex-end; gap: 10px; padding: 8px 10px 8px 14px; max-width: min(320px, calc(100vw - 130px));
+  background: var(--surface); border: 3px solid var(--line); border-radius: 16px; box-shadow: 5px 5px 0 var(--teal); --npw: 52px; }
+.np-k { display: none; font: 700 .6rem/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; font-style: normal; color: var(--mustard); }
+.np.ended .np-k { color: var(--magenta); }
+.np.floating .np-tag { display: none; }
+.np.floating .np-k { display: block; }
+.np.floating .np-meta { flex: 1; padding-bottom: 2px; }
+.np.floating .np-x { flex: none; align-self: center; }
+.np.floating.ld { background: rgba(13,5,17,.82); border-color: rgba(255,241,214,.25); box-shadow: none; }
+html.ls-open .np { display: none; }
+@media (prefers-reduced-motion: reduce) { .np.spinning .np-spin, .np.nudge .np-stand { animation: none; } }

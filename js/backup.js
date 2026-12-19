@@ -10,7 +10,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const BACKUP_EVERY = 30;   /* days between backups, once something has changed */
 export const BIG_HAUL = 15;       /* new records since the last backup that are worth one sooner */
 export const FIRST_AFTER = 3;     /* days after the first record before the very first nudge */
-export const FIRST_HAUL = 10;     /* or this many records, whichever comes first */
+export const FIRST_HAUL = 15;     /* or this many records, whichever comes first */
 export const SNOOZE = 7;          /* days for "Next week" */
 
 const st = { last: null, snooze: 0, asked: "" };
@@ -31,7 +31,7 @@ export function dueReason() {
   const days = Math.floor((now - last) / DAY);
   const fresh = recs.filter((r) => t(r.addedAt) > last).length;
   const played = recs.some((r) => t(r.lastPlayed) > last || t(r.dustedAt) > last);
-  if (fresh >= BIG_HAUL && days >= 1) return { kind: "haul", days, fresh };
+  if (fresh >= BIG_HAUL) return { kind: "haul", days, fresh };
   if (days >= BACKUP_EVERY && (fresh || played)) return { kind: "time", days, fresh };
   return null;
 }

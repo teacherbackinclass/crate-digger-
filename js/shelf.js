@@ -263,6 +263,8 @@ export function createShelf(stage, opts) {
   window.addEventListener("resize", () => { if (s.n) { measure(); draw(); } });
 
   return {
+    /* True for a moment after a drag, so the click that ends a swipe isn't taken as a tap */
+    get dragging() { return s.suppressClick || !!s.drag; },
     /* Rebuilds for a new list, keeping the position given. */
     set(n, start, layout) {
       s.layout = layout || s.layout;

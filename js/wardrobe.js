@@ -86,6 +86,14 @@ const ITEMS = [
       '<path d="M4 34 q56 -20 112 0 q-2 8 -12 7 q-44 -12 -88 0 q-10 1 -12 -7z" fill="#F5B700" ' + K + '/>' +
       (fx.wet ? '<path class="drip" d="M106 42 q-3 5 0 7 q3 -2 0 -7z" fill="#1FB5A8" stroke="#0D0511" stroke-width="1.5"/>' : "") },
 
+  { id: "deerstalker", slot: "head", name: "Deerstalker", how: "Find Spindle ten times in hide and seek",
+    prog: (s) => [s.found, 10], line: "Ten times you've found me. That's detective work. The deerstalker's yours. Well, mine.",
+    wear: ["Elementary. It's behind the dusty one.", "Deerstalker on. Something with a mystery in it."],
+    art: '<path d="M8 30 q8 -10 24 -6 l-2 8 q-12 -2 -22 -2z M112 30 q-8 -10 -24 -6 l2 8 q12 -2 22 -2z" fill="#A9864F" ' + K + '/>' +
+      '<path d="M24 26 q2 -28 36 -28 q34 0 36 28z" fill="#C9A86A" ' + K + '/>' +
+      '<path d="M36 4 v21 M48 -2 v27 M60 -3 v28 M72 -2 v27 M84 4 v21 M27 12 h66 M25 20 h70" stroke="#6B4F2A" stroke-opacity=".45" stroke-width="1.8"/>' +
+      '<path d="M52 -4 q8 -9 16 0 q-8 5 -16 0z" fill="#6B4F2A" ' + K + '/>' },
+
   /* Eyes */
   { id: "specs", slot: "eyes", name: "Reading specs", how: "Play 25 different records",
     prog: (s) => [s.distinct, 25], line: "Twenty-five different records played. You'll want these for the liner notes.",
@@ -158,7 +166,13 @@ const ITEMS = [
     wear: ["Daisy on. For the patient ones.", "Very peaceful. Something pastoral?"],
     art: '<g transform="translate(92 96)"><g fill="#FFF1D6" stroke="#0D0511" stroke-width="2">' +
       [0, 60, 120, 180, 240, 300].map((a) => '<ellipse rx="4" ry="7" cy="-7" transform="rotate(' + a + ')"/>').join("") +
-      '</g><circle r="4.5" fill="#F5B700" stroke="#0D0511" stroke-width="2"/></g>' }
+      '</g><circle r="4.5" fill="#F5B700" stroke="#0D0511" stroke-width="2"/></g>' },
+  { id: "magnifier", slot: "pin", name: "Magnifying glass", how: "Find Spindle three times in hide and seek",
+    prog: (s) => [s.found, 3], line: "Three finds. Here's a magnifying glass. You clearly don't need it, but it suits you.",
+    wear: ["Pinned. For finding things behind other things.", "Magnifier on. I can see the dust from here."],
+    art: '<g transform="translate(92 96) rotate(-35)"><rect x="-2.5" y="7" width="5" height="13" rx="2.5" fill="#C98B4B" ' + K + '/>' +
+      '<circle r="8" fill="#FFF1D6" fill-opacity=".9" stroke="#F5B700" stroke-width="3.5"/><circle r="9.8" fill="none" stroke="#0D0511" stroke-width="1.8"/>' +
+      '<path d="M-4 -3 q2 -3 5 -3" fill="none" stroke="#1FB5A8" stroke-width="2" stroke-linecap="round"/></g>' }
 ];
 const byId = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 const artOf = (it, fx = {}) => (typeof it.art === "function" ? it.art(fx) : it.art);
@@ -167,7 +181,7 @@ const artOf = (it, fx = {}) => (typeof it.art === "function" ? it.art(fx) : it.a
 const st = {
   owned: {},            /* id -> when it was found */
   worn: {},             /* slot -> id */
-  n: { late: 0, rescued: 0, ld: 0, routes: 0, cold: 0, rain: 0, sun: 0 },
+  n: { late: 0, rescued: 0, ld: 0, routes: 0, cold: 0, rain: 0, sun: 0, found: 0 },
   pending: [],          /* found, not yet shown to you */
   told: "",             /* the day a weather suggestion was last made */
   seen: false
@@ -433,6 +447,8 @@ export const wardrobe = {
   },
   lightsDown() { st.n.ld++; save(); check(); },
   routeDone() { st.n.routes++; save(); check(); },
+  /* Hide and seek: returns how many times he's been found */
+  found() { st.n.found = (st.n.found || 0) + 1; save(); check(); return st.n.found; },
   setWeather(w) { wx = w || null; check(); dressAll(); },
   /* For a backup file, and to put it back from one */
   dump: () => ({ owned: st.owned, worn: st.worn, n: st.n }),
@@ -445,5 +461,5 @@ export const wardrobe = {
     save(); flag();
     if (st.pending.length) api.say(st.pending.length === 1 ? "Found something in the crate. Tap me." : "Found a few things in the crate. Tap me.");
   },
-  _reset() { Object.assign(st, { owned: {}, worn: {}, pending: [], told: "", n: { late: 0, rescued: 0, ld: 0, routes: 0, cold: 0, rain: 0, sun: 0 } }); save(); check(); dressAll(); }
+  _reset() { Object.assign(st, { owned: {}, worn: {}, pending: [], told: "", n: { late: 0, rescued: 0, ld: 0, routes: 0, cold: 0, rain: 0, sun: 0, found: 0 } }); save(); check(); dressAll(); }
 };

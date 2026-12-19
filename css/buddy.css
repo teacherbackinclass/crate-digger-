@@ -201,6 +201,24 @@
 @keyframes optin { from { transform: translateX(-14px); opacity: 0; } }
 .say .two { grid-template-columns: 1fr 1fr; }
 .say .two .btn { justify-content: center; }
+/* Submenus: a little ‹ arrow beside the heading takes you back up */
+.say-head { display: flex; align-items: center; gap: 10px; }
+.say-back, .ld-back {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0 0 3px;
+  background: var(--mustard); color: var(--ink); border: 3px solid var(--line); border-radius: 50%;
+  box-shadow: 2px 2px 0 var(--line); cursor: pointer;
+}
+.say-back svg, .ld-back svg { display: block; margin: 3px 2px 0 0; }
+.say .opts .btn { text-align: left; gap: 10px; }
+.say .opts .btn .lbl, .ld-menu .opts .btn { white-space: nowrap; }
+.ld-menu .opts .btn i { white-space: normal; }
+.say .opts .btn i { text-align: right; line-height: 1.15; }
+.say-back:active, .ld-back:active { transform: translate(2px, 2px); box-shadow: none; }
+.say .two .btn { min-height: 44px; padding: 6px 10px; }
+.say .ld-step, .ld-menu .ld-step { font-family: var(--font-mono); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a3c; margin: 0; }
+/* A long list (every dance) scrolls inside the bubble */
+.say .opts.scroll { max-height: min(46vh, 330px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 6px 6px 2px; margin-right: -6px; scrollbar-width: thin; }
+.say .opts.scroll .btn { animation: none; flex: none; }
 /* The typing dots while he thinks */
 .say .typing { display: inline-flex; gap: 5px; padding: 4px 0; }
 .say .typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); animation: dotty 1s infinite; }
@@ -337,3 +355,38 @@ details.group > summary.pointed { background: var(--mustard); color: var(--ink);
 /* "Played it" count on a record's details */
 .played-line { margin: 0 0 4px; color: var(--muted); }
 .played-line b { color: var(--cream); margin-right: 4px; }
+
+/* ---------- Hide and seek ---------- */
+/* The sleeve he's behind gives a little wobble now and then. `rotate` stacks on top of the shelf's own transforms. */
+.seek-wobble { animation: seekwob .7s ease-in-out; }
+@keyframes seekwob { 20% { rotate: -2.5deg; } 45% { rotate: 2.5deg; } 70% { rotate: -1.5deg; } 100% { rotate: 0deg; } }
+.buddy.poof { animation: poof .38s ease-in forwards; }
+@keyframes poof { to { opacity: 0; scale: .3; } }
+.seek-tag {
+  position: fixed; z-index: 3150; transform: translate(-50%, -100%); pointer-events: none;
+  background: var(--cream); color: var(--ink); border: 3px solid var(--line); border-radius: 999px;
+  padding: 6px 14px; font-weight: 800; font-size: 1rem; box-shadow: 3px 3px 0 var(--mustard); white-space: nowrap;
+}
+.seek-tag.pop { animation: seektag 1.4s ease-out forwards; }
+@keyframes seektag { 0% { opacity: 0; translate: 0 8px; } 12% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -10px; } }
+.seek-bar {
+  position: fixed; z-index: 3150; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px;
+  background: var(--cream); color: var(--ink); border: 3px solid var(--line); border-radius: 999px; box-shadow: 4px 4px 0 var(--mustard);
+  font-family: var(--font-display); font-size: 1.15rem; white-space: nowrap;
+}
+.seek-bar .btn { font-family: var(--font-body); }
+body.lights-down .seek-bar, body.lights-down .seek-tag { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .seek-wobble { animation: none; outline: 3px dashed var(--mustard); outline-offset: 2px; } }
+/* His head peeking out from behind the hiding record. It lives inside the record, behind the sleeve. */
+.seek-peek { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: auto; transform-origin: 0 0; }
+.seek-peek-in { display: block; width: 100%; height: 100%; transform: rotate(var(--tilt, 0deg)); transform-origin: 50% 70%; animation: peekbob 2.6s ease-in-out infinite; }
+.seek-peek svg { display: block; width: 100%; height: 100%; }
+@keyframes peekbob { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 0 -3px; } 90% { translate: 0 1px; } }
+/* Covers: let him show past the tile's edge, and keep him off the back when the sleeve is flipped */
+.tile.seek-host { content-visibility: visible; contain: none; }
+.flip-in > .seek-peek { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+/* List: he sits behind the little cover */
+.rows li.seek-host { position: relative; }
+.rows li.seek-host .art { z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .seek-peek-in { animation: none; } }

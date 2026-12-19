@@ -10,8 +10,9 @@ import { initListen, listen } from "./listen.js";
 import { feel } from "./feel.js";
 import { initHost, host } from "./host.js";
 import { initWardrobe, wardrobe } from "./wardrobe.js";
+import { initLighting, lighting } from "./lighting.js";
 
-const VERSION = "2.13.0";
+const VERSION = "2.14.0";
 
 /* =================== State =================== */
 let records = [];
@@ -1248,13 +1249,14 @@ async function checkWeather() {
   if (settings.townLat == null || !navigator.onLine) return;
   try { weather = await weatherNow(settings.townLat, settings.townLon, townUnit()); } catch (e) { weather = null; }
   wardrobe.setWeather(weather);
+  lighting.refresh();
 }
 $("town-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("town").value.trim(), st = $("town-status");
   if (!name) {
     await saveSetting("town", ""); await saveSetting("townLat", null); await saveSetting("townLon", null);
-    weather = null; st.textContent = "Town cleared. No weather remarks."; return;
+    weather = null; lighting.refresh(); st.textContent = "Town cleared. No weather remarks."; return;
   }
   st.textContent = "Looking it up…";
   try {
@@ -1471,6 +1473,14 @@ initListen({
 });
 
 /* Spindle Host mode: the Curator's Route, a three-record tour of the Rack in Lights Down */
+/* Living-room lighting in Lights Down: follows the clock and the weather for your town */
+initLighting({
+  weather: () => weather,
+  async refreshWeather() { await checkWeather(); return weather; },
+  getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
+  setMeta: (k, v) => db.setMeta(k, v).catch(() => {})
+});
+
 initHost({
   stage: shelfStage,
   count: () => viewList().length,

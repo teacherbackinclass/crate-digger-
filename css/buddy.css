@@ -216,6 +216,9 @@
 .say-back:active, .ld-back:active { transform: translate(2px, 2px); box-shadow: none; }
 .say .two .btn { min-height: 44px; padding: 6px 10px; }
 .say .ld-step, .ld-menu .ld-step { font-family: var(--font-mono); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a3c; margin: 0; }
+/* A long list (every dance) scrolls inside the bubble */
+.say .opts.scroll { max-height: min(46vh, 330px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 6px 6px 2px; margin-right: -6px; scrollbar-width: thin; }
+.say .opts.scroll .btn { animation: none; flex: none; }
 /* The typing dots while he thinks */
 .say .typing { display: inline-flex; gap: 5px; padding: 4px 0; }
 .say .typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); animation: dotty 1s infinite; }

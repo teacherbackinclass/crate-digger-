@@ -325,9 +325,10 @@ function placeSay() {
 /* Shows a bubble. opts: [{label, value, cls, hint}]. Resolves with the chosen value, or after `hold` ms. */
 function speak(html, opts, hold) {
   check();
-  const asGrid = opts && opts.grid;
+  const asGrid = opts && opts.grid, asScroll = opts && opts.scroll;
   opts = opts && opts.filter(Boolean);
   if (opts && asGrid) opts.grid = true;
+  if (opts && asScroll) opts.scroll = true;
   return new Promise((res) => {
     say.classList.remove("out");
     /* An option marked `back` becomes the little ‹ arrow beside the heading instead of a button in the list. */
@@ -336,7 +337,7 @@ function speak(html, opts, hold) {
     const grid = opts && (opts.grid || (shown.length === 2 && !shown[0][0].hint)) ? " two" : "";
     if (bk >= 0) html = html.replace("<h3>", '<div class="say-head"><button class="say-back" type="button" data-k="' + bk + '" aria-label="Back">' + BACK + '</button><h3>').replace("</h3>", "</h3></div>");
     say.innerHTML = html + (shown.length
-      ? '<div class="opts' + grid + '">' + shown.map(([o, k]) =>
+      ? '<div class="opts' + grid + (opts.scroll ? " scroll" : "") + '">' + shown.map(([o, k]) =>
         '<button class="btn ' + (o.cls || "") + '" type="button" data-k="' + k + '"><span class="lbl">' + esc(o.label) + "</span>" + (o.hint ? "<i>" + esc(o.hint) + "</i>" : "") + "</button>").join("") + "</div>"
       : "");
     say.hidden = false;
@@ -482,6 +483,7 @@ async function menu(aside) {
 function submenu(title, line, opts) {
   const list = [{ back: true, value: "back" }, ...opts];
   if (opts.grid) list.grid = true;
+  if (opts.scroll) list.scroll = true;
   return speak("<h3>" + esc(title) + '</h3><p class="aside">' + esc(line) + "</p>", list);
 }
 
@@ -548,7 +550,7 @@ async function howTo() {
 async function hangMenu(line) {
   const wd = api.wardrobe, wsg = wd && wd.suggestion(), n = api.count();
   const c = await submenu("Hang with Spindle", line || pick(["I'm free. Mostly.", "What'll it be?", "I don't have plans."]), [
-    { label: "Dance for me", value: "dance", cls: "go", hint: "pick a genre" },
+    { label: "Dance for me", value: "dance", cls: "go", hint: "13 moves" },
     n >= 2 ? { label: "Hide and seek", value: "seek", cls: "cool", hint: "find me" } : null,
     n ? { label: "Surprise me", value: "random", hint: "totally random" } : null,
     wd ? { label: "Wardrobe", value: "wardrobe", cls: "hot", hint: wsg ? wsg.name.toLowerCase() + " weather" : wd.count + " of " + wd.total + " found" } : null,
@@ -738,16 +740,18 @@ async function hideAndSeek() {
   return stickBack();
 }
 
-/* Dance for me: you name the genre, he does one of its moves (never the same one twice running). */
-const GENRES = [["Rock", "Rock"], ["Latin", "Latin"], ["Jazz", "Jazz"], ["Electronic", "Electronic"], ["Hip hop", "Hip Hop"], ["Funk & soul", "Funk / Soul"], ["Folk", "Folk"], ["Shoegaze", "Shoegaze"]];
+/* Dance for me: every move he knows, by name, in a list that scrolls. */
+const DANCES = [
+  ["headbang", "Headbang", "rock"], ["airguitar", "Air guitar", "rock"], ["salsa", "Salsa", "latin"], ["shimmy", "Mambo shimmy", "latin"],
+  ["swing", "Swing", "jazz"], ["jazzhands", "Jazz hands", "jazz"], ["soulspin", "Spin and point", "funk & soul"], ["groove", "Easy two-step", "funk & soul"],
+  ["robot", "The robot", "electronic"], ["bounce", "Head nod bounce", "hip hop"], ["jig", "A little jig", "folk"], ["shoegaze", "Shoegaze sway", "shoegaze"],
+  ["turntable", "Turntable spin", "any record"]
+];
 async function danceMenu(line) {
-  const opts = GENRES.map(([label, g]) => ({ label, value: g }));
-  opts.grid = true;
-  const g = await submenu("Dance for me", line || pick(["Name a genre. I'll handle the rest.", "Pick the music. I've got moves for most of it.", "What are we dancing to?"]), opts);
-  if (g === "back") return hangMenu();
-  const choices = MOVES_FOR[g] || ["groove"];
-  let move = choices.length > 1 ? pick(choices.filter((x) => x !== lastMove)) : choices[0];
-  if (Math.random() < 0.12 && lastMove !== "turntable") move = "turntable";
+  const opts = DANCES.map(([value, label, hint]) => ({ label, value, hint }));
+  opts.scroll = true;
+  const move = await submenu("Dance for me", line || pick(["Pick a move. I know them all.", "What are we doing? I take requests.", "Name it. I've been practising."]), opts);
+  if (move === "back") return hangMenu();
   lastMove = move;
   sfx.scratch();
   await sleep(300);
@@ -758,7 +762,7 @@ async function danceMenu(line) {
   stopBeat();
   sfx.bloopDown();
   pose("idle"); mood(null);
-  return danceMenu(pick(["Another? I'm warmed up now.", "Again? Different genre, maybe.", "That's one. I've got more."]));
+  return danceMenu(pick(["Another? I'm warmed up now.", "Again? Pick a different one.", "That's one. I've got twelve more."]));
 }
 
 /* ---------- Run the rack ---------- */

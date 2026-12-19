@@ -17,7 +17,7 @@ import { factFor } from "./facts.js";
 import * as notice from "./notice.js";
 import { initBackup, backup } from "./backup.js";
 
-const VERSION = "2.19.0";
+const VERSION = "2.19.1";
 
 /* =================== State =================== */
 let records = [];

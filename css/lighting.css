@@ -2,19 +2,33 @@
    open from it) as a few faint layers of light: a tint over the room, a window's light on the wall, the lamp
    by Spindle's chair, haze, and the odd flash of lightning. Nothing here shows outside Lights Down. */
 
-.lt {
+.lt, .lt-back {
   display: none;
   /* Each time of day sets these; the weather then nudges them */
   --shade-c: #fff3e3; --shade-o: .1; --vig-o: .35;
   --win-c: #fff6e4; --win-o: .3; --win-blur: 10px; --sky-win: 1;
   --win-t: perspective(900px) rotateY(16deg) skewY(-5deg);
   --lamp-o: .8; --haze-o: 0;
+  --glare: .22; /* how much of the window's light still catches the covers */
 }
 /* Each layer blends with the room under it, so neither may sit inside anything that makes its own stacking context */
 body.lt-on.lights-down .lt { display: block; position: fixed; inset: 0; z-index: 4150; pointer-events: none; overflow: hidden; }
 /* Over the turntable too, but under its buttons and Spindle */
 html.ls-open body.lt-on.lights-down .lt { z-index: 4305; }
 .lt-light > * { position: absolute; }
+
+/* The window's full light, behind the records: just over each room's own background (z-index -1 inside it) */
+body.lt-on.lights-down .lt-back { display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; mix-blend-mode: screen; }
+body.lt-on.lights-down .lt-back-fixed { position: fixed; }
+body.lt-on.lights-down .lt-back > .lt-win { position: absolute; }
+/* The page copy is only for Covers and List; Rack and Stack have their own on the stage */
+body.lights-down:has(#mode-shelf:not([hidden])) .lt-back-page { display: none; }
+/* Over the records only a soft glare is left, and no rain shadows across the art */
+body.lights-down .lt-light > .lt-win { opacity: calc(var(--win-o) * var(--sky-win) * var(--glare)); }
+body.lights-down .lt-light > .lt-win .lt-wet { opacity: .25; }
+/* Spindle's listening room draws no wall of its own under the light, so there it stays as it was */
+body.lights-down:has(#hs-room:not([hidden])) .lt-light > .lt-win { opacity: calc(var(--win-o) * var(--sky-win)); }
+body.lights-down:has(#hs-room:not([hidden])) .lt-light > .lt-win .lt-wet { opacity: 1; }
 .lt-light { mix-blend-mode: screen; }
 
 /* A tint over the whole room, and the corners falling off into shadow */
@@ -87,32 +101,32 @@ body[data-lt-lamp="on"] .lt-lamp { opacity: var(--lamp-o); animation: lt-breathe
 
 /* ---------- Times of day ---------- */
 /* Small hours: one lamp, a little moonlight on the wall */
-body[data-lt-time="late"] .lt { --shade-c: #8f7ab8; --shade-o: .5; --vig-o: .55; --win-c: #8fa3d8; --win-o: .12; --win-blur: 16px; --lamp-o: .6; }
+body[data-lt-time="late"] :is(.lt, .lt-back) { --shade-c: #8f7ab8; --shade-o: .5; --vig-o: .55; --win-c: #8fa3d8; --win-o: .12; --win-blur: 16px; --lamp-o: .6; }
 /* Early morning: pink, cool, low light */
-body[data-lt-time="dawn"] .lt { --shade-c: #f4c2b8; --shade-o: .22; --vig-o: .35; --win-c: #ffd6c6; --win-o: .32; --lamp-o: .45; }
+body[data-lt-time="dawn"] :is(.lt, .lt-back) { --shade-c: #f4c2b8; --shade-o: .22; --vig-o: .35; --win-c: #ffd6c6; --win-o: .32; --lamp-o: .45; }
 /* Daytime: plain daylight through the window, nothing else on */
-body[data-lt-time="day"] .lt { --shade-c: #fff3e3; --shade-o: .06; --vig-o: .22; --win-c: #fff7e8; --win-o: .4; --lamp-o: .3; }
+body[data-lt-time="day"] :is(.lt, .lt-back) { --shade-c: #fff3e3; --shade-o: .06; --vig-o: .22; --win-c: #fff7e8; --win-o: .4; --lamp-o: .3; }
 /* Golden hour: the sun's low, so the window lands longer and lower, and amber */
-body[data-lt-time="golden"] .lt { --shade-c: #ffb978; --shade-o: .28; --vig-o: .32; --win-c: #ffb25e; --win-o: .5; --lamp-o: .45;
+body[data-lt-time="golden"] :is(.lt, .lt-back) { --shade-c: #ffb978; --shade-o: .28; --vig-o: .32; --win-c: #ffb25e; --win-o: .5; --lamp-o: .45;
   --win-t: translate(4vw, 14vh) perspective(900px) rotateY(24deg) skewY(-14deg) scaleX(1.15); }
 /* Evening: blue hour at the window, the lamp on */
-body[data-lt-time="evening"] .lt { --shade-c: #ffbe82; --shade-o: .32; --vig-o: .45; --win-c: #6a7fc4; --win-o: .18; --lamp-o: .8; }
+body[data-lt-time="evening"] :is(.lt, .lt-back) { --shade-c: #ffbe82; --shade-o: .32; --vig-o: .45; --win-c: #6a7fc4; --win-o: .18; --lamp-o: .8; }
 /* Night: warmer, darker, a streetlight outside */
-body[data-lt-time="night"] .lt { --shade-c: #d99a62; --shade-o: .42; --vig-o: .55; --win-c: #ffae63; --win-o: .1; --win-blur: 14px; --lamp-o: .9; }
+body[data-lt-time="night"] :is(.lt, .lt-back) { --shade-c: #d99a62; --shade-o: .42; --vig-o: .55; --win-c: #ffae63; --win-o: .1; --win-blur: 14px; --lamp-o: .9; }
 
 /* ---------- Weather ---------- */
-body[data-lt-sky="partly"] .lt { --sky-win: .85; }
-body[data-lt-sky="cloudy"] .lt { --sky-win: .7; --win-blur: 18px; }
-body[data-lt-sky="rain"] .lt { --sky-win: .85; --win-blur: 14px; }
-body[data-lt-sky="storm"] .lt { --sky-win: .7; --win-blur: 16px; }
-body[data-lt-sky="snow"] .lt { --sky-win: 1.3; --win-blur: 12px; }
-body[data-lt-sky="fog"] .lt { --sky-win: .75; --win-blur: 30px; --haze-o: .3; }
+body[data-lt-sky="partly"] :is(.lt, .lt-back) { --sky-win: .85; }
+body[data-lt-sky="cloudy"] :is(.lt, .lt-back) { --sky-win: .7; --win-blur: 18px; }
+body[data-lt-sky="rain"] :is(.lt, .lt-back) { --sky-win: .85; --win-blur: 14px; }
+body[data-lt-sky="storm"] :is(.lt, .lt-back) { --sky-win: .7; --win-blur: 16px; }
+body[data-lt-sky="snow"] :is(.lt, .lt-back) { --sky-win: 1.3; --win-blur: 12px; }
+body[data-lt-sky="fog"] :is(.lt, .lt-back) { --sky-win: .75; --win-blur: 30px; --haze-o: .3; }
 /* In daylight the weather sets the color of the whole room; after dark the lamp still does */
-body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="cloudy"] .lt { --shade-c: #c9c5d2; --shade-o: .22; --win-c: #e3e6ee; }
-body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="rain"] .lt { --shade-c: #a3adc2; --shade-o: .32; --vig-o: .42; --win-c: #c9d3e4; }
-body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="storm"] .lt { --shade-c: #7c849c; --shade-o: .42; --vig-o: .5; --win-c: #b5bfd4; }
-body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="snow"] .lt { --shade-c: #dce4f4; --shade-o: .2; --win-c: #f2f6ff; }
-body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="fog"] .lt { --shade-c: #d6d2dc; --shade-o: .2; --win-c: #eceaf0; }
+body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="cloudy"] :is(.lt, .lt-back) { --shade-c: #c9c5d2; --shade-o: .22; --win-c: #e3e6ee; }
+body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="rain"] :is(.lt, .lt-back) { --shade-c: #a3adc2; --shade-o: .32; --vig-o: .42; --win-c: #c9d3e4; }
+body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="storm"] :is(.lt, .lt-back) { --shade-c: #7c849c; --shade-o: .42; --vig-o: .5; --win-c: #b5bfd4; }
+body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="snow"] :is(.lt, .lt-back) { --shade-c: #dce4f4; --shade-o: .2; --win-c: #f2f6ff; }
+body:is([data-lt-time="dawn"], [data-lt-time="day"], [data-lt-time="golden"])[data-lt-sky="fog"] :is(.lt, .lt-back) { --shade-c: #d6d2dc; --shade-o: .2; --win-c: #eceaf0; }
 /* Rain after dark: the streetlight catches the wet glass a bit more */
 body:is([data-lt-time="evening"], [data-lt-time="night"], [data-lt-time="late"]):is([data-lt-sky="rain"], [data-lt-sky="storm"]) .lt { --sky-win: 1.5; }
 
@@ -123,5 +137,8 @@ body:is([data-lt-time="evening"], [data-lt-time="night"], [data-lt-time="late"])
 }
 
 /* On the turntable the window's light lands on the deck itself, so it's softer there and the drops fainter */
-html.ls-open .lt-win { opacity: calc(var(--win-o) * var(--sky-win) * .55); }
-html.ls-open .lt-wet { opacity: .5; }
+html.ls-open body.lights-down .lt-light > .lt-win { opacity: calc(var(--win-o) * var(--sky-win) * .55); }
+html.ls-open body.lights-down .lt-light > .lt-win .lt-wet { opacity: .5; }
+
+/* The shelf ledge sits under the window's light too, so the light lands on it the way it lands on the wall */
+body.lt-on.lights-down .shelf-stage[data-layout="rack"]::after { z-index: -2; }

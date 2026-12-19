@@ -256,7 +256,8 @@ async function open(r) {
   root.classList.add("spinning");
   await sleep(450);
   if (!st.open || st.r !== r) return;
-  await dropNeedle(0, r.plays === 1 ? pick(FIRSTS) : pick(DOWN));
+  const note = api.playNote ? api.playNote(r) : "";
+  await dropNeedle(0, note || (r.plays === 1 ? pick(FIRSTS) : pick(DOWN)));
 }
 /* Swing over to a point in the side (seconds from its start) and lower the needle. */
 async function dropNeedle(at, line) {
@@ -274,7 +275,7 @@ async function dropNeedle(at, line) {
   st.t0 = Date.now() - at * 1000;
   st.lastTrack = -1;
   st.phase = "play";
-  if (line) say(line);
+  if (line) say(line, line.length > 48 ? 5600 : 3200);
   changed();
   clearInterval(st.timer);
   st.timer = setInterval(update, 250);

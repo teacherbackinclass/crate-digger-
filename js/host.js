@@ -293,6 +293,8 @@ note.addEventListener("click", (e) => {
 /* Where he stands while he talks: on the top edge of the card, by its left corner, pointing up at the record. */
 function perchSpot() {
   const r = note.getBoundingClientRect();
+  /* Short landscape screen: the card runs the full height on the right, so he stands beside it. */
+  if (innerWidth > innerHeight && innerHeight <= 540) return { x: clamp(r.left - bw() - 4, 6, innerWidth - bw() - 6), y: clamp(r.top + 8, 6, innerHeight - bh() - 6) };
   return { x: clamp(r.left + 6, 6, innerWidth - bw() - 6), y: r.top - bh() + 4 };
 }
 

@@ -219,7 +219,7 @@ function lineFor(r) {
 /* Every dance: its beat, and what he says before it. */
 const MOVES = {
   headbang: { beat: "rock", say: "Headbanging is mandatory. House rules." },
-  airguitar: { beat: "rock", say: "Air guitar. I've been practising in the sleeve." },
+  airdrums: { beat: "rock", say: "Air drums. Four on the floor, crash on the one." },
   shoegaze: { beat: "shoegaze", say: "Shoegaze. Eyes down, volume up, no sudden movements." },
   salsa: { beat: "latin", say: "Salsa. Quick, quick, slow." },
   shimmy: { beat: "latin", say: "Mambo shimmy. It's all in the shoulders." },
@@ -233,7 +233,7 @@ const MOVES = {
   turntable: { beat: "groove", say: "Turntable spin. I am, technically, a record." }
 };
 const MOVES_FOR = {
-  "Shoegaze": ["shoegaze"], "Rock": ["headbang", "airguitar"], "Latin": ["salsa", "shimmy"], "Jazz": ["swing", "jazzhands"],
+  "Shoegaze": ["shoegaze"], "Rock": ["headbang", "airdrums"], "Latin": ["salsa", "shimmy"], "Jazz": ["swing", "jazzhands"],
   "Electronic": ["robot"], "Hip Hop": ["bounce"], "Funk / Soul": ["soulspin", "groove"], "Folk": ["jig"]
 };
 let lastMove = "";
@@ -311,16 +311,28 @@ function clampToView(x, y) {
 let sayResolve = null;
 function placeSay() {
   if (say.hidden) return;
-  const w = say.offsetWidth, h = say.offsetHeight, vw = innerWidth, vh = innerHeight;
+  const vw = innerWidth, vh = innerHeight;
+  /* Never taller than the screen: a long menu scrolls inside the bubble (landscape phones). */
+  say.style.maxHeight = Math.max(160, vh - 16) + "px";
+  const w = say.offsetWidth, h = say.offsetHeight;
   const cx = B.x + bw() / 2;
   let x = cx - w * 0.75, y;
   const above = B.y - h - 14, below = B.y + bh() + 12;
   if (above > 12 && (below + h > vh - 8 || B.y > vh * 0.45)) { y = above; say.style.setProperty("--oy", "100%"); }
-  else { y = Math.min(below, vh - h - 8); say.style.setProperty("--oy", "0%"); }
+  else if (below + h <= vh - 8 || vh >= vw) { y = Math.min(below, vh - h - 8); say.style.setProperty("--oy", "0%"); }
+  else {
+    /* Wide, short screen with no room above or below him: sit beside him instead of on top of him. */
+    const left = B.x - w - 12, right = B.x + bw() + 12;
+    x = left >= 12 && (cx > vw / 2 || right + w > vw - 12) ? left : right;
+    y = B.y + bh() / 2 - h / 2;
+    say.style.setProperty("--oy", "50%");
+  }
+  y = Math.max(8, Math.min(vh - h - 8, y));
   x = Math.max(12, Math.min(vw - w - 12, x));
   say.style.setProperty("--ox", Math.max(0, Math.min(100, ((cx - x) / w) * 100)) + "%");
   say.style.transform = "";
   say.style.left = x + "px"; say.style.top = y + "px";
+  placeShoo();
 }
 /* Shows a bubble. opts: [{label, value, cls, hint, now}]. `now` runs inside the tap itself (the share sheet needs that). Resolves with the chosen value, or after `hold` ms. */
 function speak(html, opts, hold) {
@@ -362,8 +374,9 @@ function placeShoo() {
      it is scaled down, and the on-screen box would drop the ✕ into the middle of the menu. */
   const talking = !say.hidden;
   const x = talking ? parseFloat(say.style.left) + say.offsetWidth - 22 : B.x + bw() - 8;
-  const y = talking ? parseFloat(say.style.top) - 18 : B.y - 18;
-  shoo.style.left = Math.round(Math.min(innerWidth - 48, x)) + "px"; shoo.style.top = Math.round(Math.max(4, y)) + "px";
+  const y = talking ? parseFloat(say.style.top) - 14 : B.y - 18;
+  shoo.style.left = Math.round(Math.max(4, Math.min(innerWidth - 44, x))) + "px";
+  shoo.style.top = Math.round(Math.max(4, Math.min(innerHeight - 44, y))) + "px";
 }
 shoo.addEventListener("click", () => {
   if (!B.out || shooed) return;
@@ -394,7 +407,19 @@ function hush() {
   say.classList.add("out");
   return new Promise((r) => setTimeout(r, 170)).then(() => { say.hidden = true; say.classList.remove("out"); placeShoo(); check(); });
 }
-addEventListener("resize", placeSay);
+/* Turning the phone (or the Safari bars sliding away) changes the screen under him: keep him, his bubble
+   and the ✕ on it, and pinned to each other. The bubble also re-measures when its contents change size. */
+function refit() {
+  if (B.out && !buddy.hidden) {
+    const x = Math.max(4, Math.min(innerWidth - bw() - 4, B.x)), y = Math.max(4, Math.min(innerHeight - bh() - 4, B.y));
+    if (x !== B.x || y !== B.y) { place(x, y); return; }
+  }
+  placeSay(); placeShoo();
+}
+addEventListener("resize", refit);
+addEventListener("orientationchange", () => setTimeout(refit, 250));
+if (window.visualViewport) visualViewport.addEventListener("resize", refit);
+if (window.ResizeObserver) new ResizeObserver(() => { if (!say.hidden) { placeSay(); } }).observe(say);
 addEventListener("scroll", () => { placeSay(); placeShoo(); }, { passive: true });
 
 /* ---------- Peel off, and stick back ---------- */
@@ -761,7 +786,7 @@ async function hideAndSeek() {
 
 /* Dance for me: every move he knows, by name, in a list that scrolls. */
 const DANCES = [
-  ["headbang", "Headbang", "rock"], ["airguitar", "Air guitar", "rock"], ["salsa", "Salsa", "latin"], ["shimmy", "Mambo shimmy", "latin"],
+  ["headbang", "Headbang", "rock"], ["airdrums", "Air drums", "rock"], ["salsa", "Salsa", "latin"], ["shimmy", "Mambo shimmy", "latin"],
   ["swing", "Swing", "jazz"], ["jazzhands", "Jazz hands", "jazz"], ["soulspin", "Spin and point", "funk & soul"], ["groove", "Easy two-step", "funk & soul"],
   ["robot", "The robot", "electronic"], ["bounce", "Head nod bounce", "hip hop"], ["jig", "A little jig", "folk"], ["shoegaze", "Shoegaze sway", "shoegaze"],
   ["turntable", "Turntable spin", "any record"]

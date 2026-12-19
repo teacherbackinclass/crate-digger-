@@ -138,3 +138,15 @@ body.lights-down #mode-list { margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {
   .ld-leg.l, .ld-leg.r, .ld-chair *, .ld-wall-grid, .ld-pill, .ld-tag { animation: none !important; }
 }
+
+/* His card never runs off the top: it scrolls if it has to, and on a short landscape screen it sits
+   beside the chair instead of above it. */
+.say.ld-menu { max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 118px - max(12px, env(safe-area-inset-top, 0px))); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .say.ld-menu {
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 104px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 20px); width: min(560px, calc(100vw - 140px)); gap: 8px; padding: 12px 14px;
+  }
+  .say.ld-menu .opts { grid-template-columns: 1fr 1fr; }
+  .say.ld-menu .opts .btn { min-height: 44px; }
+}

@@ -82,11 +82,11 @@ export function attachWipe(root, r, onClean) {
   cv.setAttribute("aria-hidden", "true");
   const g = cv.getContext("2d");
   /* the film */
-  g.fillStyle = "rgba(214,204,186," + (0.22 + d * 0.38).toFixed(2) + ")";
+  g.fillStyle = "rgba(214,204,186," + (0.12 + d * 0.16).toFixed(2) + ")";
   g.fillRect(0, 0, W, W);
   /* the grain, denser the longer it's sat */
-  const tex = speckle(W, Math.round(500 + d * 1500), Math.round(4 + d * 16));
-  g.globalAlpha = 0.55 + d * 0.45;
+  const tex = speckle(W, Math.round(350 + d * 650), Math.round(3 + d * 9));
+  g.globalAlpha = 0.35 + d * 0.35;
   g.drawImage(tex, 0, 0);
   g.globalAlpha = 1;
   art.appendChild(cv);

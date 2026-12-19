@@ -6,7 +6,10 @@
    and Spindle reminds you to flip it. Tap a track to drop the needle there.
 
    It doesn't play music: your turntable does that. It keeps time with it, keeps the screen awake,
-   and gives the moment some ceremony. Everything about the app goes through `api`, handed over by app.js. */
+   and gives the moment some ceremony.
+
+   "Leave it playing" puts the turntable away while the side keeps time: the sleeve stands on the shelf
+   as the now-playing sleeve (nowplaying.js) until you tap it to come back or lift the needle. Everything about the app goes through `api`, handed over by app.js. */
 import { feel } from "./feel.js";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,7 +22,7 @@ let api = null;
 /* r: the record; sides: [{ name, tracks: [{pos,title,dur,secs,at}], len }]; side: index;
    t0: Date.now() at the start of the side (shifted when you drop the needle somewhere);
    phase: "drop" | "cue" | "play" | "runout" | "flip" | "done" */
-const st = { open: false, r: null, sides: [], side: 0, t0: 0, phase: "", timer: 0, rev: 1.8, lastTrack: -1, lastRev: 0, said: {}, lock: null, opener: null };
+const st = { open: false, r: null, sides: [], side: 0, t0: 0, phase: "", timer: 0, rev: 1.8, lastTrack: -1, lastRev: 0, said: {}, lock: null, opener: null, away: false };
 
 /* ---------- The pieces, added once ---------- */
 document.body.insertAdjacentHTML("beforeend",
@@ -42,7 +45,7 @@ document.body.insertAdjacentHTML("beforeend",
   '<div class="ls-panel">' +
   '<div class="ls-sidebar"><div class="ls-sides" id="ls-sides" role="group" aria-label="Sides"></div><span class="ls-time" id="ls-time"></span></div>' +
   '<div class="ls-bar" aria-hidden="true"><i id="ls-fill"></i></div>' +
-  '<div class="ls-acts"><button class="btn go" type="button" id="ls-flip">Flip to side B</button><button class="btn" type="button" id="ls-done">Lift the needle</button></div>' +
+  '<div class="ls-acts"><button class="btn go" type="button" id="ls-flip">Flip to side B</button><button class="btn cool" type="button" id="ls-away">Leave it playing</button><button class="btn" type="button" id="ls-done">Lift the needle</button></div>' +
   '<ol class="ls-tracks" id="ls-tracks"></ol>' +
   (window.__LISTEN_PREVIEW ? '<button class="ls-skip" type="button" id="ls-skip">Preview only: skip to the end of this side</button>' : "") +
   "</div></div>" +
@@ -168,7 +171,9 @@ function runout() {
     say(pick(FLIP_NOW).replace("{B}", st.sides[st.side + 1].name), 7000);
   }
   api.announce(last ? "That's the end of the record." : "End of side " + cur().name + ". Time to flip it.");
+  changed();
 }
+const changed = () => { api && api.onChange && api.onChange(); };
 
 /* ---------- Spindle's lines ---------- */
 const DOWN = ["Needle's down. Let it breathe a second.", "Dust off, needle down. Good.", "There's the crackle. Now we wait.", "Lead-in groove. Best three seconds in music."];
@@ -204,7 +209,7 @@ function dressBuddy() {
 async function open(r) {
   if (!r) return;
   if (st.open) close(true);
-  st.open = true; st.r = r; st.side = 0; st.said = {}; st.phase = "drop";
+  st.open = true; st.away = false; st.r = r; st.side = 0; st.said = {}; st.phase = "drop";
   st.opener = document.activeElement;
   st.sides = buildSides(r);
   const size = api.sizeOf(r);
@@ -220,6 +225,7 @@ async function open(r) {
   $("ls-artist").textContent = api.artist(r);
   $("ls-k").textContent = "Now spinning";
   $("ls-done").textContent = "Lift the needle";
+  $("ls-away").hidden = !!(api.canLeave && !api.canLeave());
   root.classList.remove("ended", "flipping", "spinning", "landed");
   const front = await api.coverUrl(r);
   st.front = front; st.back = (await api.backUrl(r)) || "";
@@ -238,6 +244,7 @@ async function open(r) {
   wake(true);
   $("ls-x").focus({ preventScroll: true });
   api.announce("Listening. " + api.artist(r) + ", " + (r.title || "") + ". Side " + cur().name + ".");
+  changed();
   /* The sleeve slides off to the side, the record drops onto the platter */
   feel.sleeve();
   await sleep(420);
@@ -268,6 +275,7 @@ async function dropNeedle(at, line) {
   st.lastTrack = -1;
   st.phase = "play";
   if (line) say(line);
+  changed();
   clearInterval(st.timer);
   st.timer = setInterval(update, 250);
   update();
@@ -310,7 +318,8 @@ async function flip(to) {
 }
 function close(quick) {
   if (!st.open) return;
-  st.open = false; st.phase = "";
+  const wasAway = st.away;
+  st.open = false; st.away = false; st.phase = "";
   clearInterval(st.timer); clearTimeout(sayTimer);
   feel.needleUp();
   wake(false);
@@ -319,10 +328,58 @@ function close(quick) {
     root.classList.remove("in", "out", "ended", "flipping", "spinning", "landed");
     document.documentElement.classList.remove("ls-open");
   };
-  if (quick || reduced) done();
+  if (quick || reduced || wasAway) done();
+  else { root.classList.add("out"); setTimeout(done, 320); }
+  if (!wasAway && st.opener && st.opener.focus && document.contains(st.opener)) st.opener.focus({ preventScroll: true });
+  api.onClose && api.onClose(st.r);
+  changed();
+}
+
+/* Leave it playing: the turntable steps aside and the side keeps time, the sleeve on the shelf. */
+function leave() {
+  if (!st.open || st.away) return;
+  st.away = true;
+  clearTimeout(sayTimer);
+  const done = () => {
+    if (!st.away) return;
+    root.hidden = true; sayEl.hidden = true;
+    root.classList.remove("out");
+    document.documentElement.classList.remove("ls-open");
+  };
+  if (reduced) done();
   else { root.classList.add("out"); setTimeout(done, 320); }
   if (st.opener && st.opener.focus && document.contains(st.opener)) st.opener.focus({ preventScroll: true });
-  api.onClose && api.onClose(st.r);
+  api.announce("Still spinning. The sleeve's on the shelf; tap it to come back.");
+  changed();
+}
+/* Back to the turntable from the now-playing sleeve. */
+function resume() {
+  if (!st.open || !st.away) return;
+  st.away = false;
+  st.opener = document.activeElement;
+  dressBuddy();
+  root.classList.remove("out");
+  root.hidden = false;
+  document.documentElement.classList.add("ls-open");
+  void root.offsetWidth;
+  root.classList.add("in");
+  update();
+  $("ls-x").focus({ preventScroll: true });
+  if (st.phase === "runout") say(st.side < st.sides.length - 1 ? "Welcome back. Side " + st.sides[st.side + 1].name + "'s waiting." : "Welcome back. That was the lot.", 4000);
+  changed();
+}
+/* What the now-playing sleeve needs to know. */
+function status() {
+  if (!st.open) return null;
+  const sd = cur(), t = elapsed();
+  const playing = st.phase === "play";
+  const trk = playing ? sd.tracks.find((x) => t >= x.at && t < x.at + x.secs) : null;
+  return {
+    r: st.r, away: st.away, phase: st.phase, side: sd.name, front: st.front,
+    next: st.sides[st.side + 1] ? st.sides[st.side + 1].name : "", last: st.side >= st.sides.length - 1,
+    track: trk ? trk.title : "", frac: playing || st.phase === "runout" ? Math.min(1, t / sd.len) : 0,
+    left: playing ? Math.max(0, sd.len - t) : 0, rev: st.rev
+  };
 }
 
 /* Keep the screen on while a record plays (where the browser allows it). */
@@ -337,6 +394,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
 /* ---------- Taps ---------- */
 $("ls-x").addEventListener("click", () => close());
 $("ls-done").addEventListener("click", () => close());
+$("ls-away").addEventListener("click", () => leave());
 flipBtn.addEventListener("click", () => { const next = st.side + 1 < st.sides.length ? st.side + 1 : 0; flip(next); });
 sidesEl.addEventListener("click", (e) => { const b = e.target.closest("[data-side]"); if (b && Number(b.dataset.side) !== st.side) flip(Number(b.dataset.side)); });
 tracksEl.addEventListener("click", async (e) => {
@@ -361,4 +419,4 @@ root.addEventListener("keydown", (e) => {
 
 /* ---------- Hooking up ---------- */
 export function initListen(a) { api = a; }
-export const listen = { open, close, get isOpen() { return st.open; } };
+export const listen = { open, close, leave, resume, status, get isOpen() { return st.open; }, get away() { return st.away; }, get playingId() { return st.open && st.r ? st.r.id : null; } };

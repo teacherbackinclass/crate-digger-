@@ -1,8 +1,8 @@
 /* Offline support. The app itself is cached so it opens with no signal.
    Bump VERSION whenever app files change so phones pick up the update. */
-const VERSION = "crate-digger-v2.14.0";
+const VERSION = "crate-digger-v2.15.0";
 const SHELL = [
-  "./", "index.html", "css/app.css", "css/buddy.css", "css/lightsdown.css", "css/listen.css", "css/host.css", "css/lighting.css", "css/wardrobe.css", "js/app.js", "js/buddy.js", "js/lightsdown.js", "js/listen.js", "js/host.js", "js/lighting.js", "js/wardrobe.js", "js/feel.js", "js/weather.js", "js/moment.js", "js/db.js", "js/discogs.js", "js/scanner.js", "js/shelf.js",
+  "./", "index.html", "css/app.css", "css/buddy.css", "css/lightsdown.css", "css/listen.css", "css/host.css", "css/lighting.css", "css/wardrobe.css", "css/sparks.css", "js/app.js", "js/buddy.js", "js/lightsdown.js", "js/listen.js", "js/host.js", "js/lighting.js", "js/wardrobe.js", "js/dust.js", "js/nowplaying.js", "js/feel.js", "js/weather.js", "js/moment.js", "js/db.js", "js/discogs.js", "js/scanner.js", "js/shelf.js",
   "vendor/barcode-detector-ponyfill.js", "vendor/zxing_reader.wasm", "manifest.webmanifest",
   "icons/icon-192.png", "icons/apple-touch-icon.png"
 ];

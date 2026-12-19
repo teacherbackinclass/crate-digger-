@@ -11,8 +11,10 @@ import { feel } from "./feel.js";
 import { initHost, host } from "./host.js";
 import { initWardrobe, wardrobe } from "./wardrobe.js";
 import { initLighting, lighting } from "./lighting.js";
+import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustClock } from "./dust.js";
+import { initNowPlaying, nowPlaying } from "./nowplaying.js";
 
-const VERSION = "2.14.0";
+const VERSION = "2.15.0";
 
 /* =================== State =================== */
 let records = [];
@@ -89,7 +91,12 @@ function hydratePhotos(root) {
 const PALETTE = ["#F26B21", "#F5B700", "#F0447F", "#1FB5A8", "#8E6CEF"];
 function hue(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; }
 
+/* Every sleeve picture carries its dust, if it has any (see dust.js). */
 function art(r, side = "front") {
+  const h = artInner(r, side), dust = dustLayer(r);
+  return dust ? h.slice(0, -7) + dust + "</span>" : h;
+}
+function artInner(r, side) {
   const label = esc(r.title || displayTitle(r));
   const photo = side === "front" ? r.photoFront : r.photoBack;
   const remote = side === "front" ? r.cover : r.back;
@@ -555,6 +562,7 @@ function renderCollection() {
   if (isShelf) renderShelf(list);
   if (settings.mode === "covers") renderCovers(list);
   if (settings.mode === "list") renderList(list);
+  nowPlaying.place();
 }
 
 /* =================== Views 1 and 2: Rack and Stack (3D shelf) =================== */
@@ -569,15 +577,21 @@ const shelf = createShelf(shelfStage, {
     const c = hue(r.artist + r.title);
     /* The spine is a strip of the cover art when we have it, like a real sleeve's printed edge. */
     const pic = r.cover && !r.photoFront ? ";--pic:url('" + esc(r.cover).replace(/'/g, "%27") + "')" : "";
+    const dust = dustLayer(r);
     /* Records all face the same way: right of the middle you see fronts, left of it you see backs. */
     return '<div class="rk-box"><div class="rk-front">' + art(r).replace(' loading="lazy"', "") + "</div>" +
       '<div class="rk-back">' + art(r, "back") + "</div>" +
-      '<div class="rk-spine rk-r' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
-      '<div class="rk-spine rk-l' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + "</div>" +
+      '<div class="rk-spine rk-r' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + dust + "</div>" +
+      '<div class="rk-spine rk-l' + (pic ? " pic" : "") + '" style="--sp:' + c + pic + '">' + text + dust + "</div>" +
       '<div class="rk-edge rk-t" style="--sp:' + c + '"></div><div class="rk-edge rk-b" style="--sp:' + c + '"></div></div>';
   },
   sizeOf(i) { const r = shelfList[i]; return r ? sizeOf(r) : { k: 1, t: 1 }; },
-  hydrate: (el) => hydratePhotos(el),
+  hydrate(el) {
+    hydratePhotos(el);
+    /* While a record is on, its slot stands empty: the sleeve is on the now-playing stand. */
+    const r = shelfList[Number(el.dataset.i)];
+    el.classList.toggle("np-out", !!r && r.id === listen.playingId);
+  },
   onCurrent(i) {
     const r = shelfList[i];
     /* A light tick each time a new record reaches the middle while you flip through */
@@ -613,6 +627,7 @@ function focusRecord(i) {
     '<button class="btn go focus-play" type="button" data-play>Put it on</button>';
   focusBox.classList.remove("pull"); void focusBox.offsetWidth; focusBox.classList.add("pull");
   hydratePhotos(focusBox);
+  attachWipe(focusBox, r, cleaned);
   renderFocusDetails();
   $("car-info").hidden = true;
   if (r.discogsId && !r.detailed) fetchDetails(r, 0);
@@ -886,6 +901,7 @@ function renderSheet() {
     '<div class="danger-zone row"><button class="btn small hot" type="button" data-remove>Remove from collection</button>' +
     '<span id="remove-confirm" hidden><b>Remove it?</b> <button class="btn small hot" type="button" data-remove-yes>Yes</button> <button class="btn small ghost" type="button" data-remove-no>No</button></span></div>';
   hydratePhotos(body);
+  attachWipe(body, r, cleaned);
 }
 /* Inspection stage: tap cycles front → record peeking out → back, or jump with the buttons. */
 const INSPECT = ["Front", "Record", "Back"];
@@ -896,7 +912,17 @@ function inspectStage(r) {
     disc(r, "insp-disc") +
     '<span class="insp-sleeve"><span class="insp-face front">' + art(r) + '</span><span class="insp-face back">' + art(r, "back") + "</span></span></button>" +
     '<div class="insp-steps" role="group" aria-label="View">' +
-    INSPECT.map((n, i) => '<button type="button" class="chip-btn" data-state="' + i + '" aria-pressed="' + (i === st) + '">' + n + "</button>").join("") + "</div></div>";
+    INSPECT.map((n, i) => '<button type="button" class="chip-btn" data-state="' + i + '" aria-pressed="' + (i === st) + '">' + n + "</button>").join("") + "</div>" +
+    (dustOf(r) ? '<p class="dust-hint" aria-live="polite">' + esc(wipeHint(r)) + "</p>" : "") + "</div>";
+}
+/* Wiped clean: remember when, so the dust starts again from today. */
+function cleaned(r) {
+  r.dustedAt = new Date(Date.now() + dustClock.skewDays * DAY).toISOString();
+  const line = cleanLine();
+  document.querySelectorAll(".dust-hint").forEach((h) => { h.textContent = line; h.classList.add("clean"); });
+  document.querySelectorAll(".dust-fact").forEach((x) => x.remove());
+  announce(line);
+  saveRec(r);
 }
 function setInspect(st, root) {
   ui.inspect = st;
@@ -915,7 +941,8 @@ function recordDetails(r) {
     (tags.length ? '<div class="tags pills">' + tags.map((t, i) => '<span class="tag' + (i === 0 && r.year ? " hot" : "") + '">' + esc(t) + "</span>").join("") + "</div>" : "") + "</div>" +
     '<dl class="facts">' + fact("Released", r.year) + fact("Label", [r.label, r.catno].filter(Boolean).join(" · ")) + fact("Format", r.format) +
     (r.vinylColor || r.vinylText ? '<dt>Vinyl</dt><dd><span class="swatch" style="--vc:' + (r.vinylColor || "#120818") + '"></span>' + esc(r.vinylText || "Coloured") + "</dd>" : '<dt>Vinyl</dt><dd>Colour not listed</dd>') +
-    fact("Country", r.country) + fact("Shelf", r.shelf) + fact("Copies", r.qty > 1 ? r.qty : "") + "<dt>Played it</dt><dd>" + esc(playedLine(r)) + "</dd></dl>" +
+    fact("Country", r.country) + fact("Shelf", r.shelf) + fact("Copies", r.qty > 1 ? r.qty : "") + "<dt>Played it</dt><dd>" + esc(playedLine(r)) + "</dd>" +
+    (dustOf(r) ? '<dt class="dust-fact">Dust</dt><dd class="dust-fact">' + esc(dustWords(r)) + ". Wipe the sleeve, or put it on.</dd>" : "") + "</dl>" +
     (r.notes ? '<p class="hint">' + esc(r.notes) + "</p>" : "") +
     trackList(r);
 }
@@ -1176,6 +1203,7 @@ function showView(v) {
   if (v === "scan") scanner.getDetector().catch(() => {});
   if (v === "collection") renderCollection();
   if (v === "settings") renderStorage();
+  nowPlaying.place();
   window.scrollTo(0, 0);
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
@@ -1469,7 +1497,24 @@ initListen({
   lightsOn: () => lightsDown.on,
   flipSide: () => lightsDown.react("flipSide"),
   onClose: () => host.listenClosed(),
+  /* "Leave it playing" isn't offered during Spindle's Curator's Route, which plays its three in order */
+  canLeave: () => !host.on,
+  onChange() {
+    /* Left playing from a pulled-out record: it goes back to the shelf, and its sleeve onto the stand */
+    if (listen.away && ui.focusId && ui.focusId === listen.playingId) unfocus();
+    nowPlaying.changed();
+  },
   announce
+});
+
+/* The now-playing sleeve: on the Rack's ledge, or in the corner, while a record is on */
+initNowPlaying({
+  stage: shelfStage,
+  onRack: () => ui.view === "collection" && settings.mode === "rack" && !$("mode-shelf").hidden,
+  lightsOn: () => lightsDown.on,
+  hue: (r) => hue(r.artist + r.title),
+  artist: displayArtist,
+  refreshShelf() { if (shelfList.length && !shelfStage.classList.contains("dragging")) for (let i = 0; i < shelfList.length; i++) shelf.refresh(i); }
 });
 
 /* Spindle Host mode: the Curator's Route, a three-record tour of the Rack in Lights Down */
@@ -1506,5 +1551,5 @@ initHost({
   onRouteDone: () => wardrobe.routeDone()
 });
 
-window.__crate = { scanner, discogs, buildCSV, groupOf, get records() { return records; } };
+window.__crate = { scanner, discogs, buildCSV, groupOf, dustClock, rerender() { shelfList = []; renderAll(); }, get records() { return records; } };
 boot();

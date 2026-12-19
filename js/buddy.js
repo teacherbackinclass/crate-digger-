@@ -521,7 +521,11 @@ async function tellMe() {
   mood("think");
   await speak('<div class="typing"><span></span><span></span><span></span></div>', null, 800);
   mood(null);
-  const again = await speak('<p class="aside"><b>' + esc(r.title) + "</b>, " + esc(r.artist) + "</p><p>" + esc(api.fact(r)) + "</p>", [
+  /* Now and then, something he's noticed about your listening instead of a record fact */
+  const heard = api.listening && Math.random() < 0.34 ? api.listening() : "";
+  const body = heard ? '<p class="aside"><b>Your listening</b>, lately</p><p>' + esc(heard) + "</p>"
+    : '<p class="aside"><b>' + esc(r.title) + "</b>, " + esc(r.artist) + "</p><p>" + esc(api.fact(r)) + "</p>";
+  const again = await speak(body, [
     { label: "Another", value: "more", cls: "go" },
     { label: "That'll do", value: "done" }
   ]);

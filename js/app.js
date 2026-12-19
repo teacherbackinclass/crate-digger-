@@ -15,8 +15,9 @@ import { dustOf, dustLayer, dustWords, attachWipe, wipeHint, cleanLine, dustCloc
 import { initNowPlaying, nowPlaying } from "./nowplaying.js";
 import { factFor } from "./facts.js";
 import * as notice from "./notice.js";
+import { initBackup, backup } from "./backup.js";
 
-const VERSION = "2.17.0";
+const VERSION = "2.18.0";
 
 /* =================== State =================== */
 let records = [];
@@ -61,6 +62,7 @@ function saveRec(r) {
   db.put("records", r).catch(() => toast("Couldn't save. Is the phone out of space?"));
   scheduleRender();
   wardrobe.check();
+  backup.flag();
 }
 function scheduleRender() {
   if (renderQueued) return;
@@ -1131,7 +1133,8 @@ async function saveFile(name, text, type) {
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
 
-$("backup-btn").addEventListener("click", async () => {
+/* Saves a backup through the share sheet (or a download). Also what Spindle uses when he reminds you. */
+async function saveBackup() {
   const msg = $("data-msg");
   msg.textContent = "Packing your crate…";
   const photos = await db.all("photos");
@@ -1140,8 +1143,14 @@ $("backup-btn").addEventListener("click", async () => {
   const json = JSON.stringify({ app: "crate-digger", version: 2, exportedAt: new Date().toISOString(), records, photos: packed, wardrobe: wardrobe.dump(), playLog });
   const how = await saveFile("crate-digger-backup-" + stamp() + ".json", json, "application/json");
   msg.textContent = how === "cancelled" ? "" : "Backup of " + records.length + " records and " + packed.length + " photos " + (how === "shared" ? "ready." : "downloaded.");
-  if (how !== "cancelled") db.setMeta("lastBackup", new Date().toISOString()).then(renderStorage);
-});
+  if (how !== "cancelled") {
+    const iso = new Date().toISOString();
+    backup.saved(iso);
+    db.setMeta("lastBackup", iso).then(renderStorage);
+  }
+  return how;
+}
+$("backup-btn").addEventListener("click", saveBackup);
 $("restore-file").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0]; e.target.value = "";
   const msg = $("data-msg");
@@ -1421,6 +1430,12 @@ async function boot() {
     getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
     setMeta: (k, v) => db.setMeta(k, v).catch(() => {})
   });
+  await initBackup({
+    records: () => records,
+    save: saveBackup,
+    getMeta: (k, f) => db.getMeta(k, f).catch(() => f),
+    setMeta: (k, v) => db.setMeta(k, v).catch(() => {})
+  });
   const hello = wardrobe.hasGift() ? "" : greetLine();
   if (hello) mood("", hello);
   /* Once the weather's in, it takes over the greeting unless something bigger was said (a long gap, a new haul). */
@@ -1525,7 +1540,8 @@ initBuddy({
   fact: (r) => factFor(r, records),
   /* "Tell me something" sometimes: what he's noticed about your listening */
   listening: listeningLine,
-  wardrobe
+  wardrobe,
+  backup
 });
 
 /* Lights Down: the records full screen, with Spindle in his chair in the corner */

@@ -30,6 +30,16 @@ svg:has(.outfit) { overflow: visible; }
 
 .spindle.gift .sticker.gone::after, .spindle.gift .sticker.peel::after { display: none; }
 
+/* A tiny floppy on the other corner when a backup is due (js/backup.js) */
+.spindle.backup-due .sticker::before {
+  content: ""; position: absolute; left: 2px; top: 8px; width: 17px; height: 18px; border-radius: 3px 6px 3px 3px; z-index: 1;
+  background: linear-gradient(var(--line) 0 0) 5px 0 / 6px 5px no-repeat, linear-gradient(var(--cream) 0 0) 2px 9px / 8px 5px no-repeat, var(--teal);
+  border: 2.5px solid var(--line); transform: rotate(-12deg);
+  animation: floppynod 4.4s ease-in-out infinite;
+}
+@keyframes floppynod { 0%, 88%, 100% { transform: rotate(-12deg); } 93% { transform: rotate(4deg) translateY(-2px); } }
+.spindle.backup-due .sticker.gone::before, .spindle.backup-due .sticker.peel::before { display: none; }
+
 /* The gift, in his bubble */
 .say .wd-gifts { display: flex; gap: 6px; justify-content: center; }
 .say .wd-gifts .wd-mini { width: 72px; height: auto; }
@@ -108,5 +118,5 @@ svg:has(.outfit) { overflow: visible; }
 body.wd-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .outfit *, .spindle.gift .sticker::after, .wd-card, .wd-mirror .outfit { animation: none !important; transition: none !important; }
+  .outfit *, .spindle.gift .sticker::after, .spindle.backup-due .sticker::before, .wd-card, .wd-mirror .outfit { animation: none !important; transition: none !important; }
 }

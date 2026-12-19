@@ -322,7 +322,7 @@ function placeSay() {
   say.style.transform = "";
   say.style.left = x + "px"; say.style.top = y + "px";
 }
-/* Shows a bubble. opts: [{label, value, cls, hint}]. Resolves with the chosen value, or after `hold` ms. */
+/* Shows a bubble. opts: [{label, value, cls, hint, now}]. `now` runs inside the tap itself (the share sheet needs that). Resolves with the chosen value, or after `hold` ms. */
 function speak(html, opts, hold) {
   check();
   const asGrid = opts && opts.grid, asScroll = opts && opts.scroll;
@@ -347,7 +347,7 @@ function speak(html, opts, hold) {
     sayResolve = mine;
     placeShoo();
     if (opts && opts.length) {
-      say.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { sfx.pop(); hush().catch(() => {}).then(() => mine(opts[Number(b.dataset.k)].value)); }, { once: true }));
+      say.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { sfx.pop(); const o = opts[Number(b.dataset.k)]; if (o.now) o.run = o.now(); hush().catch(() => {}).then(() => mine(opts[Number(b.dataset.k)].value)); }, { once: true }));
       const first = say.querySelector(".opts [data-k]") || say.querySelector("[data-k]"); if (first) first.focus({ preventScroll: true });
     } else if (hold) setTimeout(() => { if (sayResolve === mine) hush().catch(() => {}).then(() => mine()); }, hold);
   }).then((v) => { check(); return v; });
@@ -462,6 +462,18 @@ async function menu(aside) {
     const line = wd.ack(v === "wear");
     if (line) { sfx.thwap(); await speak("<p>" + esc(line) + "</p>", null, 1900); }
     return menu("Anything else?");
+  }
+  /* A backup's due (the little floppy on his sticker): he asks once a day, before the menu. */
+  const bk = api.backup && api.backup.ask();
+  if (bk) {
+    const save = { label: "Save a backup", value: "save", cls: "go", hint: "to iCloud", now: () => api.backup.save() };
+    const v = await speak("<h3>" + esc(bk.title) + "</h3><p>" + esc(bk.line) + "</p>", [
+      save,
+      { label: "Next week", value: "snooze", hint: "ask me then" },
+      { label: "Not now", value: "later" }
+    ]);
+    if (v === "save") { const line = await save.run; sfx.thwap(); await speak("<p>" + esc(line) + "</p>", null, 1900); return menu("Anything else?"); }
+    if (v === "snooze") { await speak("<p>" + esc(api.backup.snooze()) + "</p>", null, 1600); return menu("Anything else?"); }
   }
   const sugg = !aside && wd ? wd.menuAside() : "";
   const wsg = wd && wd.suggestion();
